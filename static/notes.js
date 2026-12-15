@@ -424,6 +424,7 @@ function noteListRow(entry,query) {
 
 function renderNoteList(rows) {
   $("#note-scope-title").textContent = noteScopeName(noteScope);
+  $("#empty-note-trash").hidden = noteScope!=="trash" || !trashedNotes.length;
   noteSort.hidden = noteScope==="trash";
   $("#note-folder-manage").hidden = !noteFolder(noteScope);
   if (!entriesLoaded) return;
@@ -594,7 +595,7 @@ function mountNotePane(entry) {
     const restore = el("button","button secondary","恢复笔记");
     restore.type = "button";
     restore.addEventListener("click",()=>void restoreWorkspaceNote(entry));
-    header.append(back,title,restore);
+    header.append(back,title,restore,iconButton("trash","彻底删除",()=>purgeTrash([entry])));
     const body = el("div","note-editor-surface note-trash-body");
     body.textContent = entry.content;
     notePane = {record:{id:entry.id},entry,header};
@@ -1015,3 +1016,84 @@ document.addEventListener("keydown",event=>{
     void syncWorkNote(notePane.record);
   }
 });
+
+async function purgeTrash(entries) {
+  const targets = entries.map(({id,removed})=>({id,removed}));
+  if (!targets.length) return;
+  openForm("彻底删除笔记", (targets.length===1?"“"+entries[0].title+"”":"回收站中的 "+targets.length+" 篇笔记")+"将永久删除，无法撤销。",[],async()=>{
+    await api("/workspace/note-trash/purge",{method:"POST",body:{notes:targets}});
+    if (targets.some(item=>item.id===notePane?.record.id)) leaveNotePane(true);
+    for (const item of targets) noteRecords.delete(item.id);
+    setNoteStage("list");
+    await reloadWorkEntries();
+    toast("已彻底删除 "+targets.length+" 篇笔记");
+  },"彻底删除",true);
+}
+$("#empty-note-trash").onclick=()=>purgeTrash(trashedNotes);
+
+// Convert common Markdown blocks directly to the existing, validated editor format.
+// Keep unsupported syntax as text. No HTML insertion or external image fetches.
+function markdownNote(source,filename) {
+  const lines=source.replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n").split("\n");
+  const heading=lines[0].match(/^#\s+(.+)/);
+  const title=(heading?.[1] || filename.replace(/\.(md|markdown)$/i,"")).trim() || "导入的笔记";
+  if (heading) { lines.shift(); if (lines[0]==="")lines.shift(); }
+  const ops=[];
+  function add(text,attributes) {
+    if (text) ops.push(attributes?{insert:text,attributes}:{insert:text});
+  }
+  let code=false;
+  for(let line of lines) {
+    if (/^\x60{3}/.test(line)) {code=!code;continue;}
+    let fmt;
+    if (code) {add(line); add("\n",{"code-block":"plain"}); continue;}
+    const prefix=line.match(/^(#{1,3}|>|[-*+] \[[ xX]\]|[-*+]|\d+\.)\s+/);
+    if (prefix) {
+      const mark=prefix[1];
+      line=line.slice(prefix[0].length);
+      if(mark[0]==="#")fmt={header:mark.length};
+      else if(mark===">")fmt={blockquote:true};
+      else fmt={list:mark.includes("[")?(/x/i.test(mark)?"checked":"unchecked"):/^\d/.test(mark)?"ordered":"bullet"};
+    }
+    let offset=0;
+    for (const match of line.matchAll(/\*\*([^*]+)\*\*|\*([^*]+)\*|(?<!!)\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g)) {
+      add(line.slice(offset,match.index));
+      add(match[1]||match[2]||match[3],match[1]?{bold:true}:match[2]?{italic:true}:{link:match[4]});
+      offset=match.index+match[0].length;
+    }
+    add(line.slice(offset)); add("\n",fmt);
+  }
+  return {kind:"note",title,content_rich:ops.length?JSON.stringify(ops):""};
+}
+async function importMarkdown(incoming) {
+  const position=notePosition();
+  let added=0;
+  const failed=[];
+  for (const file of incoming) {
+    try {
+      if (file.size>240000) throw new Error("文件过大");
+      const text=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
+      await api("/workspace/entries",{method:"POST",body:{...position,...markdownNote(text,file.name)}});
+      added++;
+    } catch(e) { failed.push(file.name+" · "+e.message); }
+  }
+  if (added) {
+    setNoteScope(position.note_folder || position.category);
+    noteSearch.value="";
+    await reloadWorkEntries();setNoteStage("list");
+  }
+  toast("已导入 "+added+" 篇笔记"+(failed.length?"，失败 "+failed.length+" 篇，"+failed[0]:""));
+}
+$("#import-md").onclick=()=>$("#md-picker").click();
+$("#md-picker").onchange=e=>{
+  const incoming=[...e.target.files]; e.target.value="";
+  void importMarkdown(incoming);
+};
+document.addEventListener("drop",event=>{
+  if (activePage!=="notes" || $("#workspace").hidden || $("dialog[open]"))return;
+  const incoming=[...(event.dataTransfer?.files||[])];
+  if (!incoming.length || !incoming.some(file=>/\.(md|markdown)$/i.test(file.name)))return;
+  event.preventDefault();event.stopImmediatePropagation();resetFileDrop();
+  if (!incoming.every(file=>/\.(md|markdown)$/i.test(file.name)))return toast("请单独拖入 Markdown 文件");
+  void importMarkdown(incoming);
+},true);

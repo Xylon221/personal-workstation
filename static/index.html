@@ -11,25 +11,25 @@
 <link rel="manifest" href="/static/manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="工作站">
-<script src="/static/preferences.js?v=6.1"></script>
-<link rel="stylesheet" href="/static/style.css?v=6.1">
-<link rel="stylesheet" href="/static/landscape.css?v=6.1">
-<link rel="stylesheet" href="/static/journal.css?v=6.1">
-<link rel="stylesheet" href="/static/workspace.css?v=6.1">
-<link rel="stylesheet" href="/static/apps.css?v=6.1">
-<link rel="stylesheet" href="/static/notes.css?v=6.1">
-<link rel="stylesheet" href="/static/bookmarks.css?v=6.1">
-<link rel="stylesheet" href="/static/desktop.css?v=6.1">
-<script src="/static/app.js?v=6.1" defer></script>
-<script src="/static/desk.js?v=6.1" defer></script>
-<script src="/static/journal-weather.js?v=6.1" defer></script>
-<script src="/static/journal.js?v=6.1" defer></script>
-<script src="/static/wallpapers.js?v=6.1" defer></script>
-<script src="/static/workspace.js?v=6.1" defer></script>
-<script src="/static/notes.js?v=6.1" defer></script>
-<script src="/static/bookmarks.js?v=6.1" defer></script>
-<script src="/static/inscriptions.js?v=6.1" defer></script>
-<script src="/static/portal.js?v=6.1" defer></script>
+<script src="/static/preferences.js?v=6.2"></script>
+<link rel="stylesheet" href="/static/style.css?v=6.2">
+<link rel="stylesheet" href="/static/landscape.css?v=6.2">
+<link rel="stylesheet" href="/static/journal.css?v=6.2">
+<link rel="stylesheet" href="/static/workspace.css?v=6.2">
+<link rel="stylesheet" href="/static/apps.css?v=6.2">
+<link rel="stylesheet" href="/static/notes.css?v=6.2">
+<link rel="stylesheet" href="/static/bookmarks.css?v=6.2">
+<link rel="stylesheet" href="/static/desktop.css?v=6.2">
+<script src="/static/app.js?v=6.2" defer></script>
+<script src="/static/desk.js?v=6.2" defer></script>
+<script src="/static/journal-weather.js?v=6.2" defer></script>
+<script src="/static/journal.js?v=6.2" defer></script>
+<script src="/static/wallpapers.js?v=6.2" defer></script>
+<script src="/static/workspace.js?v=6.2" defer></script>
+<script src="/static/notes.js?v=6.2" defer></script>
+<script src="/static/bookmarks.js?v=6.2" defer></script>
+<script src="/static/inscriptions.js?v=6.2" defer></script>
+<script src="/static/portal.js?v=6.2" defer></script>
 </head>
 <body>
 <main id="portal-view" class="portal scenic-surface" aria-labelledby="portal-title" hidden>
@@ -243,13 +243,15 @@
       <div class="note-workspace" id="note-workspace" data-stage="collections">
         <aside class="note-collections" aria-label="笔记导航">
           <button class="button primary" id="add-note"><span data-icon="plus"></span>新建笔记</button>
+          <button class="text-button" id="import-md"><span data-icon="upload"></span>导入 Markdown</button>
+          <input id="md-picker" type="file" multiple accept=".md,.markdown" hidden>
           <nav id="note-categories" aria-label="笔记分类"></nav>
         </aside>
         <section class="note-index" aria-labelledby="note-scope-title">
           <header class="note-list-header">
             <button class="icon-button note-back" id="note-collections-back" type="button" aria-label="返回分类"><span data-icon="left"></span></button>
             <h2 id="note-scope-title" tabindex="-1">最近</h2>
-            <select id="note-sort" aria-label="笔记排序" title="笔记排序">
+            <button id="empty-note-trash" class="text-button destructive" hidden>清空</button><select id="note-sort" aria-label="笔记排序" title="笔记排序">
               <option value="updated">最近修改</option><option value="title">标题</option>
             </select>
           </header>
@@ -263,7 +265,7 @@
     <section id="cloud-view" aria-labelledby="cloud-title" hidden>
       <div class="page-hero">
         <h1 id="cloud-title" tabindex="-1">云文件</h1>
-        <div class="hero-actions"><button class="button secondary" data-action="new-folder"><span data-icon="folder-plus"></span>新建文件夹</button><button class="button primary" data-action="upload"><span data-icon="upload"></span>上传文件</button></div>
+        <div class="hero-actions"><button class="button secondary" id="cloud-choose" aria-pressed="false">多选</button><button class="button secondary" data-action="new-folder"><span data-icon="folder-plus"></span>新建文件夹</button><button class="button primary" data-action="upload"><span data-icon="upload"></span>上传文件</button></div>
       </div>
       <div class="cloud-layout">
         <aside class="cloud-sidebar panel glass-controls" aria-label="文件分类">
@@ -286,6 +288,11 @@
               <div class="view-tools"><span class="quick-look-hint"><kbd>空格</kbd> 快速预览</span><select id="sort" aria-label="排序"><option value="modified">最近更新</option><option value="name">名称排序</option><option value="size">文件大小</option></select><div class="view-toggle"><button id="grid-view" class="icon-button selected" aria-label="网格视图"><span data-icon="grid"></span></button><button id="list-view" class="icon-button" aria-label="列表视图"><span data-icon="list"></span></button></div></div>
             </div>
             <div id="breadcrumbs" class="breadcrumbs" hidden></div>
+            <div id="cloud-batch" class="hero-actions" hidden>
+              <span id="cloud-picked"></span><button id="cloud-select-all" class="text-button">全选当前</button>
+              <button class="text-button" id="cloud-move">移动到</button>
+              <button class="text-button destructive" id="cloud-trash">移入回收站</button>
+            </div>
           </div>
           <div class="files-body">
             <div id="subfolders" class="subfolders"></div><div id="file-list" class="file-grid"></div>

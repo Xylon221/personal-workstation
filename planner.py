@@ -609,3 +609,18 @@ def save_weather():
     with database() as db:
         db.execute("INSERT OR REPLACE INTO planner_preferences VALUES ('weather',?,1)", (json.dumps(data),))
     return jsonify(city=data)
+
+
+@planner.post('/workspace/note-trash/purge')
+def purge_notes():
+    rows = body().get('notes')
+    if not isinstance(rows,list) or not rows or not all(isinstance(r,dict) for r in rows):
+        abort(400, '请选择回收站中的笔记')
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        for row in rows:
+            if not db.execute("""DELETE FROM workspace_entries
+                    WHERE id=? AND kind='note' AND removed IS NOT NULL AND removed=?""",
+                    (import_id(row.get('id')),row.get('removed'))).rowcount:
+                abort(409, '回收站内容已变更，请刷新后重试')
+    return jsonify(count=len(rows))

@@ -577,6 +577,55 @@ def add_folder():
     return jsonify(id=folder_id), 201
 
 
+@app.route('/api/folders/<folder_id>', methods=['PATCH', 'DELETE'])
+def manage_folder(folder_id):
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        folder = db.execute("SELECT * FROM folders WHERE id=? AND parent IS NOT NULL", (folder_id,)).fetchone()
+        if not folder:
+            abort(404, '文件夹不存在或为根目录')
+        parent = folder['parent']
+        if request.method == 'PATCH':
+            name = valid_name((request.get_json(silent=True) or {}).get('name'))
+            if db.execute('SELECT 1 FROM folders WHERE parent=? AND name=? AND id<>?', (parent,name,folder_id)).fetchone():
+                abort(409, '已存在同名文件夹')
+            db.execute('UPDATE folders SET name=? WHERE id=?', (name,folder_id))
+        else:
+            if db.execute("""SELECT 1 FROM folders c JOIN folders s ON c.name=s.name
+                             WHERE c.parent=? AND s.parent=? AND s.id<>?""", (folder_id,parent,folder_id)).fetchone():
+                abort(409, '上一级有同名子文件夹，请先重命名')
+            db.execute('UPDATE files SET folder=? WHERE folder=?', (parent,folder_id))
+            db.execute('UPDATE folders SET parent=? WHERE parent=?', (parent,folder_id))
+            db.execute('DELETE FROM folders WHERE id=?', (folder_id,))
+    return jsonify(parent=parent)
+
+
+@app.post('/api/files/batch')
+def batch_files():
+    data = request.get_json(silent=True) or {}
+    ids = data.get('ids')
+    if not isinstance(ids,list) or not ids or not all(isinstance(i,str) for i in ids):
+        abort(400, '请选择文件')
+    action = data.get('action')
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        if action=='move':
+            folder = data.get('folder')
+            if not db.execute('SELECT 1 FROM folders WHERE id=?',(folder,)).fetchone():
+                abort(404, '目标文件夹不存在')
+            sql = 'UPDATE files SET folder=?,modified=? WHERE id=? AND trashed IS NULL'
+            values = (folder,time.time())
+        elif action=='trash':
+            sql = 'UPDATE files SET trashed=? WHERE id=? AND trashed IS NULL'
+            values = (time.time(),)
+        else:
+            abort(400, '未知文件操作')
+        count = db.executemany(sql, [(*values,key) for key in set(ids)]).rowcount
+        if count != len(set(ids)):
+            abort(409, '文件列表已变化，请刷新后重试')
+    return jsonify(count=count)
+
+
 @app.post("/api/upload")
 def upload():
     folder = request.form.get("folder", "root")
@@ -616,6 +665,8 @@ def upload():
                 db.execute('BEGIN IMMEDIATE')
                 if version_of:
                     old = file_row(db, version_of)
+                    if 'expected' in request.form and request.form.get('expected', type=float) != old['modified']:
+                        abort(409, '文件已更新，请先复制修改内容并重新打开')
                     keep_version(db, old)
                     db.execute('''UPDATE files SET content_id=?,content_saved=?,size=?,modified=?,preview=?,error=NULL
                                   WHERE id=?''', (file_id, now, size, now, status, version_of))

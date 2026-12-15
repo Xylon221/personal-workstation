@@ -120,6 +120,7 @@ async function api(path,options={}){
 function formatSize(size){if(size<1024)return size+" B";if(size<1024**2)return(size/1024).toFixed(1)+" KB";if(size<1024**3)return(size/1024**2).toFixed(1)+" MB";return(size/1024**3).toFixed(1)+" GB";}
 function formatDate(value){const date=new Date(value*1000);return date.toLocaleDateString("zh-CN",{month:"2-digit",day:"2-digit"});}
 function showLogin(){
+  leaveFileSelection();
   clearInterval(refreshTimer);clearTimeout(previewTimer);csrf="";files=[];folders=[];
   lastStateSignature="";lastPulse=null;lastPulseDay="";lastPulseAt=0;pulseInFlight=null;
   $("#password").value="";$("#file-list").replaceChildren();$("#folder-nav").replaceChildren();
@@ -249,6 +250,7 @@ async function refresh(quiet=false){
 function currentFolder(){return scope==="folder"?folderId:"root";}
 function navigate(next,id="root"){
   const changed = next!==scope || id!==folderId;
+  if (changed) leaveFileSelection();
   scope=next;folderId=id;filter="all";$("#search").value="";rememberCloudView();render();
   if (changed) revealWorkspaceContent($(".files-body"));
 }
@@ -310,6 +312,10 @@ function render(){
     while(node&&depth++<100){chain.unshift(node);node=folders.find(f=>f.id===node.parent);}
     chain.forEach((f,i)=>{if(i)crumbs.append(el("span",null,"/"));const b=el("button",null,f.name);b.addEventListener("click",()=>navigate(f.id==="root"?"all":"folder",f.id));crumbs.append(b);});
   }
+  if (scope==="folder" && folder && folder.id!=="root") {
+    crumbs.append(iconButton("edit","重命名文件夹",()=>manageCloudFolder(folder,false)),
+      iconButton("trash","删除文件夹",()=>manageCloudFolder(folder,true)));
+  }
   const sub=$("#subfolders");sub.replaceChildren();
   if((scope==="all"||scope==="folder")&&filter==="all"&&!$("#search").value){
     folders.filter(f=>f.parent===currentFolder()).forEach(folder=>{
@@ -344,11 +350,13 @@ function filteredFiles(){
 function renderFiles(){
   const list=$("#file-list"),items=filteredFiles();list.replaceChildren();list.className="file-grid"+(viewMode==="list"?" list-mode":"");
   $("#grid-view").classList.toggle("selected",viewMode==="grid");$("#list-view").classList.toggle("selected",viewMode==="list");
+  syncFileSelection(items);
   $("#result-count").textContent=items.length+" 个文件";
   items.forEach(file=>{
     const card=el("article","file-card"),cover=el("button","file-cover "+file.kind);cover.type="button";cover.setAttribute("aria-label","预览 "+file.name);
     cover.setAttribute("aria-keyshortcuts","Space");
     card.dataset.file=file.id;
+    if (choosingFiles) installFileSelector(card,file);
     if(file.thumbnail&&!file.trashed){const img=el("img");img.src=file.thumbnail;img.alt="";img.loading="lazy";img.decoding="async";cover.append(img);}
     else{const symbol=el("div","file-symbol");symbol.innerHTML=icon(kindIcons[file.kind]);symbol.append(el("span",null,file.ext.slice(1).toUpperCase()||"FILE"));cover.append(symbol);}
     cover.addEventListener("click",()=>file.trashed?toast("请先恢复文件，再打开预览"):openPreview(file));
@@ -473,6 +481,7 @@ function previewMessage(title,message,retry){
 async function openPreview(file){
   if (file.id!==activePreview || !$("#preview-dialog").open) rememberWorkVisit("file", file.id);
   clearTimeout(previewTimer);activePreview=file.id;$("#preview-name").textContent=file.name;$("#preview-meta").textContent=formatSize(file.size)+" · "+folderPath(file.folder);
+  $("#edit-txt")?.remove();
   $("#preview-icon").innerHTML=icon(kindIcons[file.kind]);$("#preview-download").href="/api/files/"+file.id+"/download";$("#preview-content").replaceChildren();
   $("#preview-versions").onclick=()=>openVersions(file,true);
   if(!$("#preview-dialog").open)$("#preview-dialog").showModal();
@@ -490,7 +499,10 @@ async function openPreview(file){
   }else if(file.kind==="text"){
     if(file.size>2*1024**2){previewMessage("文本文件较大","超过 2 MB 的文本请下载后查看。");return;}
     const pre=el("pre",null,"正在读取…");$("#preview-content").append(pre);
-    try{const response=await fetch(url,{headers:{"X-CSRF-Token":csrf}});if(!response.ok)throw new Error();const text=await response.text();if(activePreview===file.id)pre.textContent=text;}
+    try{const response=await fetch(url,{headers:{"X-CSRF-Token":csrf}});if(!response.ok)throw new Error();const text=await response.text();if(activePreview===file.id){
+      pre.textContent=text;
+      if(file.ext===".txt" && !text.includes("\uFFFD"))enableTextEdit(file,text);
+    }}
     catch{if(activePreview===file.id)previewMessage("暂时无法预览","请下载原文件查看。");}
   }else if(file.kind==="media"){
     const media=el([".mp4",".webm"].includes(file.ext)?"video":"audio");media.src=url;media.controls=true;media.preload="metadata";$("#preview-content").append(media);
@@ -502,7 +514,7 @@ async function openPreview(file){
 }
 $("#close-preview").addEventListener("click",()=>$("#preview-dialog").close());
 $("#file-list").addEventListener("keydown",event=>{
-  if (event.code!=="Space" || event.repeat || !event.target.matches(".file-cover,.file-name")) return;
+  if (choosingFiles || event.code!=="Space" || event.repeat || !event.target.matches(".file-cover,.file-name")) return;
   const file = files.find(item=>item.id===event.target.closest("[data-file]")?.dataset.file && !item.trashed);
   if (file) {
     event.preventDefault();
@@ -572,3 +584,85 @@ async function uploadFiles(selected, versionOf=null){
   if(versionOf&&success)openVersions(versionOf);
 }
 window.addEventListener("beforeunload",event=>{if(busyUpload){event.preventDefault();event.returnValue="";}});
+
+function manageCloudFolder(folder,remove) {
+  const url="/folders/"+folder.id;
+  if (remove) {
+    openForm("删除文件夹","“"+folder.name+"”内的文件和子文件夹将移到上一级，文件内容会保留。",[],async()=>{
+      const {parent}=await api(url,{method:"DELETE"});
+      await refresh();
+      navigate(parent==="root"?"all":"folder",parent);
+    },"删除文件夹",true);
+  } else openForm("重命名文件夹","",[{name:"name",label:"名称",value:folder.name}],async body=>{
+    await api(url,{method:"PATCH",body}); await refresh();
+  });
+}
+
+const chosenFiles=new Set();
+let choosingFiles=false;
+function leaveFileSelection() {
+  choosingFiles=false;
+  chosenFiles.clear();
+}
+function syncFileSelection(visible=filteredFiles()) {
+  const ids=new Set(visible.map(file=>file.id));
+  for (const id of chosenFiles) if (!ids.has(id)) chosenFiles.delete(id);
+  $("#cloud-choose").hidden=scope==="trash";
+  $("#cloud-choose").textContent=choosingFiles?"完成选择":"多选";
+  $("#cloud-choose").setAttribute("aria-pressed",String(choosingFiles));
+  $("#cloud-batch").hidden=!choosingFiles;
+  $("#cloud-picked").textContent="已选 "+chosenFiles.size+" 项";
+  $("#cloud-select-all").textContent=chosenFiles.size && chosenFiles.size===visible.length?"取消全选":"全选当前";
+  $("#cloud-move").disabled=$("#cloud-trash").disabled=!chosenFiles.size;
+}
+function installFileSelector(card,file) {
+  const check=el("input","file-choice");
+  check.type="checkbox"; check.checked=chosenFiles.has(file.id);
+  check.setAttribute("aria-label","选择 "+file.name);
+  card.append(check);
+  card.addEventListener("click",event=>{
+    if(event.target===check)return;
+    event.stopPropagation();
+    check.click();
+  },true);
+  check.onchange=()=>{
+    if(check.checked) chosenFiles.add(file.id); else chosenFiles.delete(file.id);
+    syncFileSelection();
+  };
+}
+$("#cloud-choose").onclick=()=>{
+  if(choosingFiles)leaveFileSelection();else choosingFiles=true;
+  renderFiles();
+};
+$("#cloud-select-all").onclick=()=>{
+  const visible=filteredFiles();
+  if(chosenFiles.size===visible.length)chosenFiles.clear();
+  else visible.forEach(file=>chosenFiles.add(file.id));
+  renderFiles();
+};
+function batchCloud(action) {
+  const ids=[...chosenFiles], move=action==="move";
+  const fields=move?[{name:"folder",label:"目标文件夹",options:folders.map(f=>({value:f.id,label:folderPath(f.id)}))}]:[];
+  openForm(move?"批量移动":"移入回收站","已选 "+ids.length+" 个文件"+(move?"":"，可以从回收站恢复。"),fields,async value=>{
+    await api("/files/batch",{method:"POST",body:{action,ids,...value}});
+    leaveFileSelection();await refresh();toast("已处理 "+ids.length+" 个文件");
+  },move?"移动":"移入回收站",!move);
+}
+$("#cloud-move").onclick=()=>batchCloud("move");
+$("#cloud-trash").onclick=()=>batchCloud("trash");
+
+function enableTextEdit(file,text) {
+  const button=el("button","button secondary","编辑");
+  button.id="edit-txt";
+  $("#preview-versions").before(button);
+  button.onclick=()=>openForm("编辑文本","保存为新版本，可在版本历史中恢复。",
+    [{name:"text",type:"textarea",label:file.name,value:text,maxLength:2097152}],async({text:value})=>{
+      if(value===text.replace(/\r\n?/g,"\n"))return;
+      const body=new FormData();
+      body.append("file",new File([text.includes("\r\n")?value.replace(/\n/g,"\r\n"):value],file.name));
+      body.append("version_of",file.id);
+      body.append("expected",file.modified);
+      const result=await api("/upload",{method:"POST",body});
+      await refresh();await openPreview(result.file);
+    },"保存新版本");
+}
