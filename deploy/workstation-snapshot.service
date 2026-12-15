@@ -12,5 +12,5 @@ PrivateNetwork=true
 ProtectSystem=strict
 ProtectHome=true
 NoNewPrivileges=true
-ReadWritePaths=/var/lib/personal-workstation /var/backups/personal-workstation
+ReadWritePaths=/var/lib/personal-workstation /var/backups/workstation-snapshots
 Nice=10

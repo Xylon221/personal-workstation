@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 
 import app
 
-ROOT = Path(os.environ.get("WORKSTATION_BACKUPS", "/var/backups/personal-workstation"))
+ROOT = Path(os.environ.get("WORKSTATION_BACKUPS", "/var/backups/workstation-snapshots"))
 TODAY = datetime.now(ZoneInfo("Asia/Shanghai")).date()
 
 
@@ -42,14 +42,14 @@ def snapshot(folder):
         with app.database() as db:
             if shutil.disk_usage(folder).free < app.stored_bytes(db) + 1024**3:
                 raise RuntimeError("Full archive would leave less than 1 GiB free")
-        stage = scratch / 'full'
-        stage.mkdir()
-        app.make_backup_snapshot(stage)
-        verify(stage / 'workspace.sqlite3')
-        archive = scratch / 'archive.tar.gz'
-        with tarfile.open(archive, 'w:gz', compresslevel=3) as out:
-            out.add(stage / 'workspace.sqlite3', 'workspace.sqlite3')
-            out.add(stage / 'files', 'files')
+        with tempfile.TemporaryDirectory(dir=app.workspace_data() / 'work') as source_temp:
+            stage = Path(source_temp)
+            app.make_backup_snapshot(stage)
+            verify(stage / 'workspace.sqlite3')
+            archive = scratch / 'archive.tar.gz'
+            with tarfile.open(archive, 'w:gz', compresslevel=3) as out:
+                out.add(stage / 'workspace.sqlite3', 'workspace.sqlite3')
+                out.add(stage / 'files', 'files')
         # Re-open the archived DB and check every referenced original/version.
         with tarfile.open(archive) as src:
             with src.extractfile('workspace.sqlite3') as stream, copy.open('wb') as dest:
