@@ -133,6 +133,7 @@ function resetDesk() {
   versionRequest++;
   journalDateRequest++;
   items = [];
+  todayExpanded = false;
   journalDates.clear();
   lastPlannerSignature = "";
   lastJournalDatesKey = "";
@@ -151,7 +152,7 @@ function resetDesk() {
   versionFile = null;
   selectedDay = todayKey();
   monthStart = monthOf(selectedDay);
-  for (const id of ["today-tasks", "upcoming-items", "desk-files", "month-grid", "day-items", "versions-list", "city-results"]) {
+  for (const id of ["today-tasks", "upcoming-items", "month-grid", "day-items", "versions-list", "city-results"]) {
     $("#" + id).replaceChildren();
   }
   delete $("#month-grid").dataset.month;
@@ -506,14 +507,8 @@ function renderDayDashboard() {
     ? doneToday + " 项已完成 · " + incomplete.length + " 项待处理"
     : todayEvents ? todayEvents + " 项日程" : "";
   const scheduled = todayItems.sort((a,b) => a.completed - b.completed || Number(Boolean(b.important)) - Number(Boolean(a.important)) || a.at_time.localeCompare(b.at_time));
-  const todayLimit = todayExpanded ? scheduled.length : 5;
-  const list = scheduled.slice(0, todayLimit).map(item => agendaRow(item, false, "today"));
-  if (!list.length) list.push(emptyLine("今天还没有安排"));
-  $("#today-tasks").replaceChildren(...list);
-  const todayMore = $("#today-more");
-  todayMore.hidden = scheduled.length <= 5;
-  todayMore.textContent = todayExpanded ? "收起" : "展开全部（" + scheduled.length + " 项）";
-  todayMore.onclick = () => { todayExpanded = !todayExpanded; renderDayDashboard(); };
+  setDeskPreview("today-tasks",scheduled,(item,expanded)=>
+    agendaRow(item,false,expanded ? "today-all" : "today"),"今天还没有安排");
   const attention = items.filter(item=>item.kind==="task" && !item.completed &&
     (item.day<today || (item.important && item.day>today)));
   const overdueTasks = attention.filter(item => item.day < today);
@@ -530,16 +525,8 @@ function renderDayDashboard() {
       finally { rescheduleBtn.disabled = false; }
     };
   }
-  $("#attention-items").replaceChildren(...(attention.length
-    ? attention.slice(0,4).map(item=>agendaRow(item, true, "attention")) : [emptyLine("暂无待处理事项")]));
-  if (attention.length>4) {
-    $("#attention-items").append(workspaceRow("right","查看全部待处理（" + attention.length + "）","",()=>{
-      const dialog=$("#day-summary-dialog");
-      $("#day-summary-heading").textContent="待处理";
-      $("#day-summary-detail").replaceChildren(...attention.map(item=>agendaRow(item,true,"attention-all")));
-      dialog.showModal();
-    }));
-  }
+  setDeskPreview("attention-items",attention,(item,expanded)=>
+    agendaRow(item,true,expanded ? "attention-all" : "attention"),"暂无待处理事项");
   const attentionPanel = moduleNodes.get("attention");
   attentionPanel.dataset.urgent = String(attention.some(item=>item.important && item.day<=today));
   attentionPanel.classList.toggle("module-empty",!attention.length);
@@ -550,10 +537,8 @@ function renderDayDashboard() {
   const horizon = nextDay(today,14);
   const upcoming = items.filter(item => item.kind === "event" && item.day > today && (item.day <= horizon || item.important));
   $("#upcoming-count").textContent = upcoming.length ? upcoming.length + " 项" : "";
-  $("#upcoming-items").replaceChildren(...(upcoming.length ? upcoming.slice(0,4).map(item => agendaRow(item,true,"upcoming"))
-    : [emptyLine("近期没有日程")]));
-  $("#upcoming-more").hidden = upcoming.length<=4;
-  $("#upcoming-more").onclick = ()=>showPage("calendar",true,true,upcoming[0].day);
+  setDeskPreview("upcoming-items",upcoming,(item,expanded)=>
+    agendaRow(item,true,expanded ? "upcoming-all" : "upcoming"),"近期没有日程");
 }
 
 const captureHint = $("#dashboard-capture-hint");
@@ -607,34 +592,26 @@ $("#day-capture")?.addEventListener("submit", event => {
 });
 $("#day-capture input")?.addEventListener("input", event => event.target.setCustomValidity(""));
 
-function renderDeskFiles() {
-  const active = files.filter(file => !file.trashed);
-  const recent = active.filter(file => file.opened).sort((a,b) => b.opened - a.opened);
-  const starred = active.filter(file => file.starred);
-  const picks = [...new Map([...starred, ...recent].map(file => [file.id, file])).values()].slice(0,2);
-  const list = picks.map(file => {
-    const button = el("button", "desk-file");
-    const mark = el("span", "section-icon " + file.kind);
-    if (file.thumbnail) {
-      const thumbnail = el("img");
-      thumbnail.loading = "lazy";
-      thumbnail.decoding = "async";
-      thumbnail.alt = "";
-      thumbnail.width = 32;
-      thumbnail.height = 32;
-      thumbnail.addEventListener("error",()=>mark.innerHTML=icon(kindIcons[file.kind]),{once:true});
-      thumbnail.src = file.thumbnail;
-      mark.append(thumbnail);
-    } else mark.innerHTML = icon(kindIcons[file.kind]);
-    const detail = el("span", "desk-file-text");
-    detail.append(el("strong",null,file.name),el("small",null,[file.starred ? "星标" : "",formatSize(file.size)].filter(Boolean).join(" · ")));
-    button.append(mark, detail);
-    button.title = file.name;
-    button.addEventListener("click", () => openPreview(file));
-    return button;
-  });
-  $("#desk-files").replaceChildren(...list);
-  if (items.length) renderAgenda();
+function deskFileRow(file) {
+  const button = el("button", "desk-file");
+  const mark = el("span", "section-icon " + file.kind);
+  if (file.thumbnail) {
+    const thumbnail = el("img");
+    thumbnail.loading = "lazy";
+    thumbnail.decoding = "async";
+    thumbnail.alt = "";
+    thumbnail.width = 32;
+    thumbnail.height = 32;
+    thumbnail.addEventListener("error",()=>mark.innerHTML=icon(kindIcons[file.kind]),{once:true});
+    thumbnail.src = file.thumbnail;
+    mark.append(thumbnail);
+  } else mark.innerHTML = icon(kindIcons[file.kind]);
+  const detail = el("span", "desk-file-text");
+  detail.append(el("strong",null,file.name),el("small",null,[file.starred ? "星标" : "",formatSize(file.size)].filter(Boolean).join(" · ")));
+  button.append(mark, detail);
+  button.title = file.name;
+  button.addEventListener("click", () => openPreview(file));
+  return button;
 }
 
 function renderCalendar() {
@@ -865,8 +842,14 @@ function setNoteStatusText(text) {
   if ($("#quick-note-dialog-status")) $("#quick-note-dialog-status").textContent = text;
 }
 
+const deskFitsViewport = matchMedia("(min-width: 768px) and (min-height: 520px)");
+deskFitsViewport.addEventListener("change",autoSizeQuickNote);
 function autoSizeQuickNote() {
   if (!quickNoteInput) return;
+  if (deskFitsViewport.matches) {
+    quickNoteInput.style.removeProperty("height");
+    return;
+  }
   quickNoteInput.style.height = "auto";
   const next = Math.max(98, Math.min(quickNoteInput.scrollHeight + 2, 280));
   quickNoteInput.style.height = next + "px";

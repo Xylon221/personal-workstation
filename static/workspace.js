@@ -161,14 +161,127 @@ function recentWorkTargets() {
   });
 }
 
+// Observe the space left by the card header, not the height of its rows.
+// Rows can have different heights (dates, descriptions and file metadata).
+const deskPreviews = new Map();
+const previewObserver = new ResizeObserver(entries=>{
+  for (const {target} of entries) fitDeskPreview(target);
+});
+const previewDialog = $("#day-summary-dialog");
+const previewDetail = $("#day-summary-detail");
+
+function fitDeskPreview(box) {
+  const state = deskPreviews.get(box);
+  if (!state || !box.clientWidth) return;
+  const {rows,makeRow,list,more,lane} = state;
+  const desktop = deskFitsViewport.matches;
+  const bounds = box.getBoundingClientRect();
+  // Create only enough candidates to cover this viewport. The full collection
+  // stays in memory until the user opens the dialog.
+  const today = list.id==="today-tasks";
+  const mobileLimit = today ? (todayExpanded ? rows.length : 5) : 4;
+  const limit = desktop ? Math.ceil(bounds.height / 24) + 1 : mobileLimit;
+  const count = Math.min(rows.length,limit);
+  while (list.children.length<count) list.append(makeRow(rows[list.children.length],false));
+  const children = [...list.children];
+  children.forEach((child,index)=>child.hidden = index>=count);
+  if (lane && state.desktop!==desktop) {
+    state.desktop = desktop;
+    if (desktop) {
+      more.textContent = "查看全部";
+      more.setAttribute("aria-label","查看全部"+state.title+"，共"+rows.length+"项");
+      more.setAttribute("aria-haspopup","dialog");
+      more.onclick = ()=>showDeskPreview(state);
+    } else {
+      more.removeAttribute("aria-label");
+      // Retain inline expansion and the calendar shortcut on phones.
+      more.removeAttribute("aria-haspopup");
+      more.hidden = rows.length<=(today ? 5 : 4);
+      more.textContent = "查看全部";
+      more.onclick = today ? ()=>{ todayExpanded = !todayExpanded; fitDeskPreview(box); }
+                           : ()=>showPage("calendar",true,true,rows[0].day);
+    }
+  }
+  if (!desktop) {
+    if (today) more.textContent = todayExpanded ? "收起" : "展开全部（"+rows.length+" 项）";
+    else more.hidden = count===rows.length;
+    return;
+  }
+  const bottoms = children.slice(0,count).map(child=>child.getBoundingClientRect().bottom);
+  more.hidden = count===rows.length && bottoms.at(-1)<=bounds.bottom;
+  if (more.hidden) return;
+  const cutoff = bounds.bottom - (lane ? 0 : more.getBoundingClientRect().height);
+  bottoms.forEach((bottom,index)=>children[index].hidden = bottom>cutoff);
+}
+
+function showDeskPreview(state) {
+  const {list,rows,makeRow,title} = state;
+  previewDialog.dataset.preview = list.id;
+  $("#day-summary-heading").textContent = title+" · "+rows.length;
+  previewDetail.replaceChildren(...rows.map(row=>makeRow(row,true)));
+  if (!previewDialog.open) {
+    previewDialog.showModal();
+    previewDetail.scrollTop = 0;
+  }
+}
+
+function setDeskPreview(id,rows,makeRow,empty) {
+  const list = document.getElementById(id);
+  const box = list.parentElement;
+  const lane = box.classList.contains("overview-lane");
+  const more = $(".preview-more,.overview-more",box);
+  const title = lane ? $("h3",box).firstChild.textContent : $("h2",box.closest("[data-module]")).textContent;
+  const state = {list,more,rows,makeRow,title,lane};
+  if (previewDialog.open && previewDialog.dataset.preview===id) {
+    if (rows.length) showDeskPreview(state);
+    else previewDialog.close();
+  }
+  list.replaceChildren();
+  more.hidden = true;
+  if (!rows.length) {
+    deskPreviews.delete(box);
+    previewObserver.unobserve(box);
+    more.onclick = null;
+    list.append(emptyLine(empty));
+    return;
+  }
+  if (!lane) {
+    more.textContent = "查看全部（"+rows.length+"）";
+    more.setAttribute("aria-label","查看全部"+title+"，共"+rows.length+"项");
+    more.onclick = ()=>showDeskPreview(state);
+  }
+  deskPreviews.set(box,state);
+  previewObserver.observe(box);
+  fitDeskPreview(box);
+}
+
+previewDialog.addEventListener("close",()=>{
+  delete previewDialog.dataset.preview;
+  previewDetail.replaceChildren();
+});
+function refitDeskPreviews() {
+  for (const box of deskPreviews.keys()) fitDeskPreview(box);
+}
+deskFitsViewport.addEventListener("change",refitDeskPreviews);
+document.fonts.addEventListener("loadingdone",refitDeskPreviews);
+
 function renderWorkRecent() {
   const pinned = workEntries.filter(entry=>entry.pinned);
   const recent = recentWorkTargets().filter(entry=>entry.kind!=="file");
-  const rows = [...new Map([...pinned,...recent].map(entry=>[entry.id,entry])).values()].slice(0,3);
-  const empty = !rows.length && !files.some(file=>!file.trashed && (file.opened || file.starred));
-  $("#recent-work").replaceChildren(...(empty ? [emptyLine("打开或收藏的内容会出现在这里")] :
-    rows.map(entry=>workspaceRow(entry.pinned ? "star" : workIcons[entry.kind],entry.title,workLabels[entry.kind],
-      ()=>openWorkTarget(entry)))));
+  const byId = new Map(pinned.map(entry=>[entry.id,entry]));
+  for (const entry of recent) if (!byId.has(entry.id)) byId.set(entry.id,entry);
+  const rows = [...byId.values()];
+  const active = files.filter(file=>!file.trashed && (file.opened || file.starred));
+  const starred = active.filter(file=>file.starred);
+  const opened = active.filter(file=>!file.starred).sort((a,b)=>b.opened-a.opened);
+  for (const file of [...starred,...opened]) rows.push({file});
+  setDeskPreview("recent-work",rows,(entry,expanded)=>{
+    if (entry.file) return deskFileRow(entry.file);
+    return workspaceRow(entry.pinned ? "star" : workIcons[entry.kind],entry.title,workLabels[entry.kind],()=>{
+      if (expanded) previewDialog.close();
+      openWorkTarget(entry);
+    });
+  },"打开或收藏的内容会出现在这里");
 }
 
 function renderWorkEntries() {
@@ -179,8 +292,7 @@ function renderWorkEntries() {
   renderNotes();
   const projects = workEntries.filter(entry=>entry.kind==="project" && entry.status==="active");
   moduleNodes.get("projects").classList.toggle("module-empty",!projects.length);
-  $("#active-projects").replaceChildren(...(projects.length ? projects.slice(0,6).map(entry=>workEntryRow(entry)) :
-    [emptyLine("暂无进行中的项目")]));
+  setDeskPreview("active-projects",projects,workEntryRow,"暂无进行中的项目");
   renderWorkRecent();
 }
 
@@ -501,6 +613,36 @@ function getWorkLayout() {
   return [...order.values()];
 }
 
+// Keep DOM order and balance rows of two or three. Start with pairs so
+// the plan and weather have more room in the default arrangement.
+function fitDashboardRows(grid, visible) {
+  const tracks = [];
+  const weights = {today:5,weather:2,quicknote:3,recent:2,journal:1.5,projects:1.5};
+  const remaining = [...visible];
+  while (remaining.length) {
+    const length = Math.floor(remaining.length / Math.ceil(remaining.length/3));
+    const group = remaining.splice(0,length);
+    // Reserve a usable minimum, then share the rest by preference. Round
+    // cumulative boundaries so even fractional shares always total 24.
+    const priority = group.map(({id,size})=>size==="wide" ? 8 : size==="compact" ? 0 : weights[id] || 1);
+    const total = priority.reduce((a,b)=>a+b,0);
+    const minimum = length===3 ? 6 : 8;
+    let used = 0, cumulative = 0;
+    group.forEach((item,index)=>{
+      cumulative += priority[index];
+      const end = total ? minimum*(index+1) + Math.round((24-minimum*length)*cumulative/total)
+                        : 24*(index+1)/length;
+      moduleNodes.get(item.id).style.setProperty("--span",end-used);
+      used = end;
+    });
+    const ids = group.map(item=>item.id);
+    const height = ids.includes("today") ? 1.2 : ids.includes("quicknote") || ids.includes("weather") ? 1.05 : 1;
+    tracks.push("minmax(0,"+height+"fr)");
+  }
+  grid.style.setProperty("--desk-rows",tracks.join(" "));
+  grid.hidden = !visible.length;
+}
+
 function applyWorkLayout(layout) {
   const grid = $(".dash-grid");
   const isDefault = layout.map(item=>item.id).join()===standardLayout.join();
@@ -513,7 +655,10 @@ function applyWorkLayout(layout) {
     node.dataset.moduleSize = item.size || "auto";
     grid.append(node);
   }
-  $("#work-layout-empty").hidden = focus || layout.some(item=>item.visible);
+  const visible = arrangement.filter(item=>focus && !layoutEditing
+    ? item.id==="today" : !moduleNodes.get(item.id).hidden);
+  fitDashboardRows(grid,visible);
+  $("#work-layout-empty").hidden = Boolean(visible.length);
 }
 
 function setWorkLayout(layout) {
@@ -535,6 +680,7 @@ function moveEditedModule(id,target) {
 function editDashboardLayout(editing) {
   layoutEditing = editing;
   $(".dash-grid").classList.toggle("layout-editing",editing);
+  if ($("#workspace").dataset.focus==="true") applyWorkLayout(getWorkLayout());
   $("#edit-work-layout").setAttribute("aria-pressed",String(editing));
   $("#layout-edit-label").textContent = editing ? "完成布局" : "编辑布局";
   for (const [id,node] of moduleNodes) {
@@ -726,6 +872,7 @@ $$("[data-background-choice]", workSettings).forEach(btn => btn.addEventListener
 $$("[data-density-choice]", workSettings).forEach(btn => btn.addEventListener("click", () => {
   workspacePreferences.set("density", btn.dataset.densityChoice);
   applyWorkspaceAppearance();
+  refitDeskPreviews();
   syncAppearanceControls();
 }));
 $("#adjust-work-layout").addEventListener("click",()=>$("#work-settings").click());
@@ -806,6 +953,12 @@ document.addEventListener("workspace:reset",()=>{
   editDashboardLayout(false);
   applyWorkLayout(getWorkLayout());
   for (const id of ["active-projects","project-list","note-list"]) $("#"+id).replaceChildren(el("div","work-skeleton"));
+  previewObserver.disconnect();
+  deskPreviews.clear();
+  for (const more of $$(".preview-more,.overview-more")) {
+    more.hidden = true;
+    more.onclick = null;
+  }
   $("#recent-work").replaceChildren();
 });
 document.addEventListener("keydown",event=>{

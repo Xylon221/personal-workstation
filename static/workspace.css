@@ -8,6 +8,7 @@
   isolation: isolate;
   --scene: var(--daily-wallpaper, url("/static/scene-valley.webp"));
   --workspace-tools-top: 72px;
+  --module-title: clamp(18px,calc(1rem + .2vw),20px);
 }
 .workspace-environment {
   position: fixed; z-index: -1; inset: 0; overflow: hidden; pointer-events: none;
@@ -104,17 +105,9 @@
 #hero-add { border-radius: 11px 3px 3px 11px; }
 #hero-add-more { padding: 0; width: var(--target); border-radius: 3px 11px 11px 3px; }
 
-.dash-grid { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); gap: 16px; align-items: stretch; }
-.dash-grid > [data-module] { grid-column: span var(--span, 4); position: relative; }
-.dash-grid > [data-module="today"] { --span: 7; min-height: 290px; }
-.dash-grid > [data-module="weather"] { --span: 5; min-height: 290px; }
-.dash-grid > [data-module="quicknote"] { --span: 5; background: var(--paper); border-color: var(--paper-line); }
-.dash-grid > [data-module="journal"] { --span: 4; }
-.dash-grid > [data-module="summary"] { --span: 3; }
-.dash-grid > [data-module="recent"] { --span: 5; }
-.dash-grid > [data-module="attention"] { --span: 3; }
-.dash-grid > [data-module-size="wide"] { grid-column: span 8; }
-.dash-grid > [data-module-size="compact"] { grid-column: span 4; }
+.dash-grid { display: grid; grid-template-columns: repeat(24,minmax(0,1fr)); gap: 16px; align-items: stretch; }
+.dash-grid > [data-module] { grid-column: span var(--span, 8); position: relative; }
+.dash-grid > [data-module="quicknote"] { background: var(--paper); border-color: var(--paper-line); }
 .dash-grid.layout-editing > [data-module] { outline: 1px dashed var(--action-ink); outline-offset: -4px; cursor: grab; }
 .dash-grid.layout-editing > [data-module].layout-drop { outline: 2px solid var(--accent); }
 .module-controls { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 3px; padding-bottom: 7px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
@@ -281,7 +274,7 @@ button.weather-button:not(.icon-button) { padding: 3px 10px; }
 
 .workspace[data-focus="true"] .workspace-environment::before { opacity: .22; }
 .workspace[data-focus="true"] .dash-grid:not(.layout-editing) > [data-module]:not([data-module="today"]) { display: none; }
-.workspace[data-focus="true"] .dash-grid:not(.layout-editing) > [data-module="today"] { grid-column: 1/-1; max-width: 870px; }
+.workspace[data-focus="true"] .dash-grid:not(.layout-editing) > [data-module="today"] { grid-column: 1/-1; }
 .workspace[data-focus="true"] .journal-review { display: none; }
 @media (min-width: 768px) {
   .workspace[data-focus="true"] { --sidebar-width: 71px; }
@@ -306,8 +299,6 @@ button.weather-button:not(.icon-button) { padding: 3px 10px; }
   :is(.work-brand > span:last-child,.work-profile > span:not(.personal-avatar),.scenic-link > span:not([data-icon]),.workspace-nav button > span:not([data-icon]),.workspace-nav p) { display: none; }
   #sidebar-toggle { display: none; }
   .dash-grid { gap: 11px; }
-  .dash-grid > [data-module="today"] { --span: 7; }
-  .dash-grid > [data-module]:not([data-module="today"],[data-module="weather"]) { --span: 4; }
   .overview-lanes { gap: 8px; }
   .overview-lane + .overview-lane { padding-inline-start: 8px; }
 }
@@ -337,7 +328,7 @@ button.weather-button:not(.icon-button) { padding: 3px 10px; }
   #hero-add-more { width: 32px; }
   .dash-grid { grid-template-columns: minmax(0,1fr); gap: 10px; }
   .dash-grid > [data-module] { grid-column: 1; min-height: 0; }
-  .dash-grid > [data-module="attention"].module-empty:not(.layout-editing *) { display: none; }
+  .dash-grid:not(.layout-editing):has(> [data-module]:not([hidden],[data-module="attention"])) > .work-attention.module-empty { display: none; }
   .overview-lanes { gap: 9px; }
   .overview-lane + .overview-lane { padding-inline-start: 8px; }
   .overview-lane .agenda-row { gap: 1px; }
@@ -348,7 +339,254 @@ button.weather-button:not(.icon-button) { padding: 3px 10px; }
   .weather-panel[data-conditions="night"] { --weather-scene: url("/static/scene-forest-mobile.webp"); }
 }
 @media (max-width: 360px) {
-  .desk-heading-meta { font-size: 21px; }
+  .desk-heading-meta { font-size: clamp(16px,5.2vw,19px); }
   .overview-lanes { grid-template-columns: minmax(0,1fr); }
   .overview-lane + .overview-lane { border-inline-start: 0; border-top: 1px solid var(--line); padding: 6px 0 0; }
+}
+
+/* Keep UI headings above body copy without restyling user-authored rich text. */
+.workspace :is(.panel-heading,.weather-head,.note-list-header,.bookmark-rail-head,.bookmark-results,.section-head) h2,
+.workspace :is(#journal-body-title,#journal-review-title) {
+  font-size: var(--module-title); line-height: 1.3; font-weight: 680;
+}
+.workspace .journal-field label { font-size: 17px; font-weight: 650; color: var(--ink); }
+.workspace .journal-paper-header h2 { font-size: clamp(19px,2.5vw,24px); }
+.workspace .note-reader-titlebar .note-editor-title { font-size: clamp(19px,2vw,24px); }
+.dash-grid .overview-lane h3 { font-size: 1rem; color: var(--ink); }
+.dash-grid #upcoming-count { font-size: .8em; }
+.dash-grid .attention-count { font-size: 1em; }
+.desk-preview { display: flex; flex-direction: column; min-width: 0; }
+.desk-preview > div { flex: none; display: grid; grid-template-columns: minmax(0,1fr); }
+.desk-preview .preview-more {
+  flex: none; align-self: stretch; margin-top: auto; min-height: 36px;
+  border-top: 1px solid var(--line); border-radius: 0; padding: 3px;
+  font-size: .88rem; line-height: 1.4; font-weight: 580;
+}
+.desk-preview .preview-more:hover { background: var(--hover); }
+.desk-preview :focus-visible { outline-offset: -2px; }
+#day-summary-dialog[open] { display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+#day-summary-detail { min-height: 0; overflow: auto; scrollbar-width: thin; overscroll-behavior: contain; padding: 3px; }
+#day-summary-detail :is(.work-row-text,.desk-file-text) :is(strong,small) { white-space: normal; overflow-wrap: anywhere; }
+#day-summary-detail .work-row-text strong { font-size: 14px; }
+
+/* In a very shallow window, keep useful card widths and allow natural height. */
+@media (min-width: 768px) and (max-height: 519px) {
+  .dash-grid { display: flex; flex-wrap: wrap; }
+  .dash-grid > [data-module] { flex: var(--span,8) 1 300px; }
+  .workspace[data-focus="true"] .dash-grid:not(.layout-editing) > [data-module="today"] { flex-basis: 100%; }
+}
+
+/* The desk alone owns a viewport. Other routes keep their document scroll. */
+@media (min-width: 768px) and (min-height: 520px) {
+  .workspace:has(#desk-view:not([hidden])) {
+    --desk-gap: clamp(6px, min(1.2vw, 1.48dvh), 26px);
+    --desk-pad: clamp(7px, min(1.3vw, 2dvh - 3px), 32px);
+    --desk-type: clamp(13px, min(.48vw + 8px, 1dvh + 7px), 20px);
+    --module-title: max(17px,calc(var(--desk-type) + 3px));
+    --target: clamp(29px, 4.5dvh, 44px);
+    height: 100dvh;
+    grid-template-rows: auto minmax(0,1fr);
+    gap: var(--desk-gap);
+    padding: var(--desk-gap);
+    overflow: clip;
+  }
+  .workspace:has(#desk-view:not([hidden])) :is(.topbar,.work-sidebar) { position: static; }
+  .workspace:has(#desk-view:not([hidden])) .work-sidebar {
+    height: 100%; gap: clamp(7px, 1.8dvh, 24px); scrollbar-width: thin;
+  }
+  .workspace:has(#desk-view:not([hidden])) .topbar-inner { min-height: calc(var(--target) + 8px); }
+  .main-shell:has(#desk-view:not([hidden])) { max-width: none; padding: 0; min-height: 0; }
+  #desk-view {
+    display: flex; flex-direction: column; height: 100%; gap: var(--desk-gap);
+    font-size: var(--desk-type);
+  }
+  #desk-view > :not(.dash-grid) { flex-shrink: 0; margin: 0; }
+  .desk-heading { padding-inline: 4px; }
+  .workspace:has(#desk-view:not([hidden])) :is(.work-brand,.work-profile,.scenic-link,.workspace-nav button,.work-context,.topbar .button,.desk-heading .button) {
+    font-size: clamp(13px,calc(.87 * var(--desk-type)),18px);
+  }
+  #desk-view :is(.panel-heading .text-button,.overview-more,#bookmark-quick-title,.bookmark-quick-link strong) {
+    font-size: clamp(12px,.84em,17px);
+  }
+  .desk-heading h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .desk-heading-meta { margin: 0; font-size: clamp(21px,min(2.5vw,3.9dvh),48px); }
+  #desk-view .bookmark-quickbar { padding: 3px 8px; }
+  .bookmark-quickbar .bookmark-quick-links { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  .bookmark-quick-links .bookmark-quick-tile { flex: none; }
+  .bookmark-quick-tile .bookmark-quick-link { padding-block: 2px; }
+  #work-layout-empty { flex-grow: 1; }
+  .dash-grid {
+    flex: 1; min-height: 0; gap: var(--desk-gap);
+    grid-template-rows: var(--desk-rows);
+  }
+  .dash-grid > [data-module] {
+    container: card / size;
+    display: flex; flex-direction: column;
+    padding: var(--desk-pad);
+    min-height: 0; overflow: auto; overscroll-behavior: contain;
+    border-radius: clamp(14px,2.5dvh,28px);
+  }
+  .dash-grid :is(.panel,#note-text) {
+    scrollbar-width: thin;
+  }
+  .dash-grid .panel > * { flex-shrink: 0; min-width: 0; }
+  .dash-grid .panel-heading, .dash-grid .weather-head {
+    min-height: var(--target); gap: .55em; margin-bottom: clamp(3px,1dvh,16px);
+  }
+  .dash-grid .module-icon { width: 2.1em; height: 2.1em; border-radius: .65em; }
+  .dash-grid .module-icon svg { width: 1.12em; height: 1.12em; }
+  .dash-grid .panel-heading > div:not(.quicknote-head-actions) {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .65em; min-width: 0;
+  }
+  .dash-grid :is(.panel-heading p,.empty-line,.work-summary-label,.weather-detail,.weather-empty) { font-size: .88em; }
+  .dash-grid .overview-lane h3 { font-size: calc(1em + 1px); font-weight: 650; }
+  .dash-grid :is(.agenda-title,.work-row-text strong,.desk-file-text strong) {
+    font-size: .96em; font-weight: 540; line-height: 1.4;
+  }
+  .dash-grid :is(.agenda-label,.work-row,.desk-file) small { font-size: max(11px,.75em); }
+  .dash-grid :is(.agenda-row,.work-row,.desk-file) { min-height: calc(var(--target) + 3px); }
+  .dash-grid :is(.agenda-label small,.agenda-title) { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+  .dash-grid .module-controls { padding-bottom: 3px; margin-bottom: 4px; --target: 27px; }
+
+  /* The preview box is independent of the number of rows inside it. */
+  .dash-grid .panel > .desk-preview { flex: 1 0 24px; min-height: 0; overflow: clip; }
+  .desk-preview .preview-more {
+    min-height: clamp(22px,3.2dvh,34px); font-size: max(12px,.83em); padding: 1px 3px;
+  }
+  .desk-preview :is(.work-row,.desk-file) { padding-block: 2px; }
+  .desk-preview :is(.work-row,.desk-file) small { line-height: 1.3; }
+  .dash-grid .panel:has(.desk-preview) .panel-heading { margin-bottom: clamp(2px,.55dvh,9px); }
+  /* The agenda reserves the header for its action, leaving the full lane for rows. */
+  .dash-grid .panel > :where(.overview-lanes,#note-text) {
+    flex: 1 0 2.5em; min-height: 0; overflow: auto; overscroll-behavior: contain;
+  }
+  .dash-grid .panel > .overview-lanes {
+    overflow: visible; grid-template-rows: minmax(0,1fr); grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  .dash-grid .overview-lane {
+    display: grid; grid-template-columns: minmax(0,1fr) auto;
+    grid-template-rows: 1.6em minmax(0,1fr); overflow: clip;
+  }
+  .dash-grid .overview-lane h3 { align-self: center; white-space: nowrap; line-height: 1.25; }
+  .dash-grid .overview-lane .task-list { grid-area: 2 / 1 / 3 / -1; min-width: 0; }
+  #desk-view .overview-lane .overview-more {
+    grid-area: 1 / 2; padding: 0 2px; min-height: 0; line-height: 1.2;
+  }
+  .dash-grid .overview-lane :focus-visible { outline-offset: -2px; }
+  .dash-grid .dashboard-capture { margin-top: clamp(3px,1dvh,14px); font-size: .94em; }
+  .dash-grid .panel > #note-text {
+    min-height: 0; max-height: none; resize: none; line-height: 1.55; padding: .42em .7em;
+  }
+  .dash-grid .notes-actions { margin-top: 4px; gap: 3px; }
+  .dash-grid .note-char-count { font-size: max(11px,.75em); }
+  .dash-grid .notes-actions .text-button { font-size: max(12px,.82em); }
+  .dash-grid .agenda-label { padding-block: 1px; }
+  .dash-grid .agenda-label:focus-visible { outline-offset: -2px; }
+  .dash-grid .agenda-label small { line-height: 1.3; }
+  .dash-grid .agenda-row .agenda-title { line-height: 1.4; }
+  .dash-grid.layout-editing .health-ring { width: min(40cqh,36cqw,86px); }
+  .dash-grid .notes-action-group .text-button { min-height: 26px; padding: 2px 4px; }
+  .dash-grid #desk-journal-open {
+    flex: 1 0 2.7em; color: var(--note); font-size: .96em;
+    border: 1px dashed var(--paper-line); border-radius: .9em;
+  }
+  .dash-grid #work-summary { flex-grow: 1; display: grid; align-items: center; }
+  .dash-grid .health-progress { justify-content: center; gap: 1em; min-height: 0; }
+  .dash-grid .health-ring { width: clamp(44px,min(38cqw,56cqh),110px); height: auto; aspect-ratio: 1; }
+  .dash-grid .health-ring > span { width: 80%; height: 80%; font-size: 1em; }
+  .dash-grid .weather-content { flex: 1 0 auto; display: grid; align-content: space-evenly; }
+  .dash-grid .temperature { font-size: clamp(32px,min(17cqw,29cqh),90px); }
+  .dash-grid .forecast-day { padding-block: clamp(1px,1.25cqh,9px); font-size: max(11px,.8em); }
+  .dash-grid .weather-attribution { margin-top: 1px; }
+
+  @container card (min-width: 340px) and (max-height: 228px) {
+    .dash-grid .weather-content {
+      grid-template-columns: minmax(0,1fr) minmax(0,1.1fr); gap: 4%; align-items: center;
+    }
+    .dash-grid .weather-forecast { border: 0; margin: 0; }
+    .dash-grid .weather-reading { gap: .55em; margin: 0; }
+    .dash-grid .weather-stale { grid-column: 1/-1; }
+    .dash-grid .weather-empty { grid-column: 1/-1; }
+  }
+  @container card (max-width: 339px) and (max-height: 196px) {
+    .dash-grid .weather-content { align-content: center; }
+    .dash-grid .weather-reading { margin: 0; }
+    .dash-grid .weather-detail { line-height: 1.25; }
+    .dash-grid .weather-forecast { margin-top: 1px; }
+    .dash-grid .forecast-day { padding: 0; line-height: 1.25; }
+    .dash-grid .forecast-day svg { height: 13px; }
+    .dash-grid .weather-attribution { line-height: 1.15; }
+  }
+  @container card (max-height: 140px) and (min-width: 230px) {
+    .dash-grid:not(.layout-editing) .weather-attribution { position: absolute; top: var(--desk-pad); right: calc(var(--desk-pad) + 36px); line-height: 26px; margin: 0; }
+    .dash-grid:not(.layout-editing) .weather-head h2 { max-width: calc(100% - 108px); text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+  }
+  @container card (max-width: 510px) {
+    .dash-grid #upcoming-count { display: none; }
+  }
+  @container card (max-width: 465px) {
+    .dash-grid .agenda-row { gap: 2px; }
+    .dash-grid :is(.task-check,.event-mark) { width: 25px; }
+    .dash-grid .agenda-quick-actions .icon-button { width: 24px; }
+  }
+  @container card (max-width: 400px) {
+    .dash-grid .notes-action-group .text-button { gap: 2px; padding-inline: 3px; }
+    .dash-grid .notes-action-group svg { display: none; }
+    .dash-grid .overview-lanes { gap: 6px; }
+    .dash-grid .overview-lane + .overview-lane { padding-inline-start: 6px; }
+  }
+  @container card (max-width: 325px) {
+    .dash-grid .panel > .overview-lanes {
+      grid-template-columns: 100%; grid-template-rows: repeat(2,minmax(1.6em,1fr));
+      flex-basis: calc(3.2em + 6px); overflow: auto;
+    }
+    .dash-grid .overview-lane + .overview-lane { border: 0; padding: 0; }
+    .dash-grid .panel-heading { gap: 5px; }
+    .dash-grid .notes-actions { justify-content: end; }
+    .dash-grid .notes-action-group .text-button { padding-inline: 2px; }
+    .dash-grid .notes-action-group { gap: 0; }
+  }
+  @container card (max-width: 245px) {
+    .dash-grid .module-icon, .dash-grid .panel-heading .text-button svg { display: none; }
+    .dash-grid .panel-heading { flex-wrap: wrap; }
+    .dash-grid #attention-reschedule { padding-inline: 2px; }
+    .dash-grid .weather-reading { gap: 4px; }
+    .dash-grid .notes-actions { flex-wrap: nowrap; justify-content: start; overflow-x: auto; scrollbar-width: thin; }
+    .dash-grid .notes-actions > * { flex: none; flex-wrap: nowrap; }
+    .dash-grid #desk-journal-open { padding-inline: 4px; white-space: normal; }
+    .dash-grid .health-progress { gap: 5px; }
+    .dash-grid .health-ring { width: min(32cqw,68px); }
+  }
+  @container card (max-height: 235px) {
+    .dash-grid .overview-lane { --target: 32px; }
+    .dash-grid .overview-lane .agenda-row { min-height: 34px; }
+  }
+  @container card (max-height: 185px) {
+    .dash-grid :where(.todo-panel) .panel-heading { --target: 29px; margin-bottom: 4px; }
+    .dash-grid .dashboard-capture { --target: 28px; margin-top: 4px; }
+    .dash-grid .overview-lane { grid-template-rows: 1.45em minmax(0,1fr); --target: 28px; }
+    .dash-grid .overview-lane .task-list { margin-top: 0; }
+    .dash-grid .overview-lane .agenda-row { min-height: 30px; }
+    .dash-grid .overview-lane .agenda-title { line-height: 1.3; }
+    .dash-grid .overview-lane .agenda-label small { line-height: 1.2; }
+    .dash-grid .overview-lane .empty-line { padding: 0; }
+  }
+  @container card (max-height: 165px) {
+    .dash-grid #active-projects .work-row { padding-block: 1px; }
+    .dash-grid #active-projects .work-row-text strong { line-height: 1.25; }
+    .dash-grid #active-projects .work-row-text small { line-height: 1.15; }
+  }
+  @container card (max-height: 125px) {
+    .dash-grid #active-projects .work-row { padding-block: 0; }
+    .dash-grid #active-projects .work-row-text strong { line-height: 1.2; }
+  }
+  @container card (max-height: 160px) {
+    .dash-grid :is(.panel-heading,.weather-head) { margin-bottom: 3px; --target: 26px; min-height: 26px; }
+    .dash-grid .module-icon { width: 26px; height: 26px; }
+    .dash-grid .dashboard-capture { --target: 26px; margin-top: 3px; }
+    .dash-grid .notes-actions { margin-top: 2px; }
+    .dash-grid .overview-lane h3 { line-height: 1.2; }
+    .dash-grid .overview-lane .agenda-label { padding-block: 0; }
+    .dash-grid .notes-action-group .text-button { min-height: 22px; }
+  }
 }

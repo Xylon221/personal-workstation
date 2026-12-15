@@ -11,16 +11,16 @@
 <link rel="stylesheet" href="/static/style.css?v=5.6">
 <link rel="stylesheet" href="/static/landscape.css?v=5.3">
 <link rel="stylesheet" href="/static/journal.css?v=5.0">
-<link rel="stylesheet" href="/static/workspace.css?v=5.7">
+<link rel="stylesheet" href="/static/workspace.css?v=5.10">
 <link rel="stylesheet" href="/static/apps.css?v=5.7">
 <link rel="stylesheet" href="/static/notes.css?v=5.1">
 <link rel="stylesheet" href="/static/bookmarks.css?v=5.5">
-<script src="/static/app.js?v=5.8" defer></script>
-<script src="/static/desk.js?v=5.8" defer></script>
+<script src="/static/app.js?v=5.10" defer></script>
+<script src="/static/desk.js?v=5.10" defer></script>
 <script src="/static/journal-weather.js?v=weather1" defer></script>
 <script src="/static/journal.js?v=5.0" defer></script>
 <script src="/static/wallpapers.js?v=5.8" defer></script>
-<script src="/static/workspace.js?v=5.2" defer></script>
+<script src="/static/workspace.js?v=5.10" defer></script>
 <script src="/static/notes.js?v=5.8" defer></script>
 <script src="/static/bookmarks.js?v=5.6" defer></script>
 <script src="/static/inscriptions.js?v=5.4" defer></script>
@@ -144,11 +144,17 @@
         </section>
         <section class="panel work-attention" data-module="attention" aria-labelledby="attention-title">
           <div class="panel-heading"><span class="module-icon attention-icon" data-icon="flag"></span><h2 id="attention-title">待处理</h2><button type="button" class="text-button" id="attention-reschedule" hidden>全移至今天</button><span id="attention-count" class="attention-count"></span></div>
-          <div id="attention-items" class="task-list"><div class="work-skeleton" aria-label="正在读取提醒"></div></div>
+          <div class="desk-preview">
+            <div id="attention-items"><div class="work-skeleton" aria-label="正在读取提醒"></div></div>
+            <button type="button" class="text-button preview-more" aria-haspopup="dialog" hidden>查看全部</button>
+          </div>
         </section>
         <section class="panel" data-module="projects" aria-labelledby="active-projects-title">
           <div class="panel-heading"><span class="module-icon project-icon" data-icon="layers"></span><h2 id="active-projects-title">进行中的项目</h2><button class="icon-button" data-page="projects" aria-label="打开项目" title="打开项目"><span data-icon="right"></span></button></div>
-          <div id="active-projects"><div class="work-skeleton" aria-label="正在读取项目"></div></div>
+          <div class="desk-preview">
+            <div id="active-projects"><div class="work-skeleton" aria-label="正在读取项目"></div></div>
+            <button type="button" class="text-button preview-more" aria-haspopup="dialog" hidden>查看全部</button>
+          </div>
         </section>
         <section class="panel" data-module="summary" aria-labelledby="summary-title">
           <div class="panel-heading"><span class="module-icon health-icon" data-icon="pulse"></span><h2 id="summary-title">今日小结</h2><button class="text-button" id="open-day-summary" hidden>查看</button></div>
@@ -180,7 +186,10 @@
         </section>
         <section class="panel recent-panel" data-module="recent" aria-labelledby="recent-title">
           <div class="panel-heading"><span class="module-icon recent-icon" data-icon="clock"></span><h2 id="recent-title">最近与收藏</h2><button class="icon-button" data-page="cloud" aria-label="打开云文件" title="打开云文件"><span data-icon="right"></span></button></div>
-          <div id="recent-work"></div><div id="desk-files" class="desk-files"></div>
+          <div class="desk-preview">
+            <div id="recent-work"></div>
+            <button type="button" class="text-button preview-more" aria-haspopup="dialog" hidden>查看全部</button>
+          </div>
         </section>
       </div>
     </section>
@@ -381,7 +390,7 @@
   </nav>
 </dialog>
 <dialog id="day-summary-dialog" class="form-dialog" aria-labelledby="day-summary-heading">
-  <div class="dialog-heading"><h2 id="day-summary-heading">今日小结</h2><button class="icon-button" id="close-day-summary" aria-label="关闭小结"><span data-icon="x"></span></button></div>
+  <div class="dialog-heading"><h2 id="day-summary-heading">今日小结</h2><button class="icon-button" id="close-day-summary" aria-label="关闭详情"><span data-icon="x"></span></button></div>
   <div id="day-summary-detail"></div>
 </dialog>
 <dialog id="quick-note-dialog" class="form-dialog quick-note-dialog" aria-labelledby="quick-note-dialog-title">

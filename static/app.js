@@ -235,7 +235,8 @@ async function refresh(quiet=false){
       $("#load-error").hidden=true;
       if(changed || !quiet){
         lastStateSignature=sig;
-        render();renderDeskFiles();renderWorkRecent();
+        render();renderWorkRecent();
+        if (items.length) renderAgenda();
       }
     } catch(error) {
       if (quiet || csrf!==session) return;
