@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "只想睡大觉 · 个人工作站",
+  "short_name": "工作站",
+  "lang": "zh-CN",
+  "start_url": "/#desk",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#152c48",
+  "background_color": "#152c48",
+  "icons": [
+    {"src":"icon-192.png","sizes":"192x192","type":"image/png"},
+    {"src":"icon-512.png","sizes":"512x512","type":"image/png"}
+  ]
+}

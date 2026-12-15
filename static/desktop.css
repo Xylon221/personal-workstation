@@ -50,3 +50,56 @@
 }
 @media (max-width:420px) { #journal-week span {display:none} }
 .dash-grid .weather-content > p:only-child { grid-column: 1/-1; }
+
+/* Desktop shell. Only content panes scroll; phones retain document flow. */
+@media (min-width:768px) and (min-height:520px) {
+  #workspace.workspace {
+    --desk-gap: clamp(6px,min(1.2vw,1.48dvh),26px);
+    --target: clamp(29px,4.5dvh,44px);
+    --workspace-tools-top: 0px;
+    height:100dvh; grid-template-rows:auto minmax(0,1fr);
+    gap:var(--desk-gap); padding:var(--desk-gap); overflow:clip;
+  }
+  #workspace .work-sidebar { position:static; height:100%; gap:clamp(7px,1.8dvh,24px); scrollbar-width:thin; }
+  #workspace .topbar { position:static; }
+  #workspace .topbar-inner { min-height:calc(var(--target) + 8px); }
+  #workspace #main-content { min-height:0; padding:0; max-width:none; }
+  #main-content > section:not(#desk-view) { height:100%; min-height:0; overflow:auto; scrollbar-width:thin; }
+  #main-content > :is(#calendar-view,#cloud-view,#projects-view,#bookmarks-view) {
+    display:flex; flex-direction:column; gap:var(--desk-gap);
+  }
+  #main-content .page-hero { margin:0; flex:none; padding-inline:4px; }
+  #main-content .page-hero h1 { font-size:clamp(21px,3dvh,30px); }
+  #main-content :is(.calendar-layout,.cloud-layout,.bookmark-library,#project-list) {
+    flex:1; min-height:0; grid-template-rows:minmax(0,1fr); gap:var(--desk-gap);
+  }
+  #main-content :is(.calendar-panel,.day-panel,.cloud-sidebar,.files-section,.bookmark-rail,.bookmark-results) {
+    height:100%; min-height:0; position:static; overflow:auto; scrollbar-width:thin;
+  }
+  #main-content :is(.files-body,#bookmark-results-list,#project-list,#day-items) {
+    overflow:auto; overscroll-behavior:contain; min-height:0; scrollbar-width:thin;
+  }
+  #main-content #project-list { grid-template-rows:none; }
+  #main-content :is(.files-toolbar,.bookmark-results-header,.bookmark-quick-add,.bookmark-direct,.calendar-controls) {flex:none}
+  #main-content .bookmark-direct { flex-wrap:nowrap; overflow:auto; margin:0; scrollbar-width:thin; }
+  #main-content .bookmark-direct > * { flex:none; }
+  #main-content .bookmark-quick-add { flex-wrap:wrap; }
+  #main-content :is(.cloud-layout,.bookmark-library) { grid-template-columns:clamp(170px,17vw,242px) minmax(0,1fr); }
+  #main-content #main-nav {display:block}
+  #main-content .file-card {scroll-margin-top:8px}
+  #main-content #journal-view { --journal-sticky-top:0px; margin-inline:auto; padding-inline:2px; }
+  #main-content .note-workspace { height:100%; }
+  #main-content .calendar-layout { grid-template-columns:minmax(0,1fr) clamp(244px,25vw,385px); }
+  #main-content .month-grid { grid-auto-rows:minmax(42px,1fr); }
+  #main-content .month-cell { min-height:0; container: dateCell / size; }
+  .calendar-toolbar {flex-wrap:wrap}
+  @container dateCell (height < 98px) {
+    .calendar-more { display:none }
+    .day-indicators { display:flex; gap:2px; position:absolute; top:4px; right:3px; }
+    .day-dot { width:4px; height:4px; background:var(--calendar); border-radius:50% }
+    .day-dot.task { background:var(--action-ink) }
+    .journal-day-mark {top:11px}
+  }
+  @container dateCell (height < 78px) { .calendar-chip ~ .calendar-chip {display:none} }
+  @container dateCell (height < 54px) { .calendar-chip {display:none} }
+}

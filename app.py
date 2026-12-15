@@ -406,7 +406,7 @@ def index():
 
 @app.get("/favicon.ico")
 def favicon():
-    return "", 204
+    return app.send_static_file("icon-192.png")
 
 
 @app.post("/api/login")

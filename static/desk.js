@@ -110,13 +110,20 @@ function showPage(page, updateHash=true, focus=false, day=null) {
   if (page!==previous || focus) restorePageScroll(page,!day);
 }
 
+function pageScroller(page) {
+  if (!deskFitsViewport.matches) return window;
+  const selectors = {calendar:"#day-items",cloud:".files-body",projects:"#project-list",
+    bookmarks:"#bookmark-results-list",notes:".note-reading",journal:"#journal-view"};
+  return $(selectors[page] || "#desk-view");
+}
+
 function rememberPageScroll(page) {
-  workspacePreferences.set("scroll:"+page,Math.round(window.scrollY));
+  workspacePreferences.set("scroll:"+page,Math.round(pageScroller(page).scrollTop ?? window.scrollY));
 }
 
 function restorePageScroll(page,restore=true) {
   requestAnimationFrame(()=>{
-    if (activePage===page) window.scrollTo({top:restore ? workspacePreferences.get("scroll:"+page,0) : 0,behavior:"instant"});
+    if (activePage===page) pageScroller(page).scrollTo({top:restore ? workspacePreferences.get("scroll:"+page,0) : 0,behavior:"instant"});
   });
 }
 
