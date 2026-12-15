@@ -1,0 +1,596 @@
+from datetime import date, datetime
+import json
+import re
+import time
+import uuid
+from zoneinfo import ZoneInfo
+
+from flask import Blueprint, abort, current_app, jsonify, request
+
+import planner_journal
+
+
+planner = Blueprint('planner', __name__, url_prefix='/api')
+WORKSPACE_TZ = ZoneInfo('Asia/Shanghai')
+NOTE_CATEGORIES = ('technology', 'life', 'reflection')
+ENTRY_FIELDS = 'kind,title,content,status,pinned,category,content_rich,note_folder,note_top'
+
+
+def initialize(db):
+    db.executescript('''
+        CREATE TABLE IF NOT EXISTS agenda (
+            id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('task','event')),
+            title TEXT NOT NULL, day TEXT NOT NULL, at_time TEXT NOT NULL DEFAULT '',
+            detail TEXT NOT NULL DEFAULT '', completed INTEGER NOT NULL DEFAULT 0,
+            file_id TEXT REFERENCES files(id) ON DELETE SET NULL,
+            updated REAL NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS agenda_day ON agenda(day, at_time);
+        CREATE TABLE IF NOT EXISTS planner_preferences (
+            key TEXT PRIMARY KEY, content TEXT NOT NULL, revision INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS workspace_entries (
+            id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('project','note')),
+            title TEXT NOT NULL, content TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'active',
+            pinned INTEGER NOT NULL DEFAULT 0, updated REAL NOT NULL, removed REAL
+        );
+        CREATE TABLE IF NOT EXISTS note_folders (
+            id TEXT PRIMARY KEY, category TEXT NOT NULL, name TEXT NOT NULL COLLATE NOCASE,
+            UNIQUE(category, name)
+        );
+    ''')
+    columns = {row['name'] for row in db.execute('PRAGMA table_info(agenda)')}
+    if 'removed' not in columns:
+        db.execute('ALTER TABLE agenda ADD COLUMN removed REAL')
+    if 'completed_day' not in columns:
+        db.execute('ALTER TABLE agenda ADD COLUMN completed_day TEXT')
+        db.execute('UPDATE agenda SET completed_day=day WHERE completed=1')
+    if 'important' not in columns:
+        db.execute('ALTER TABLE agenda ADD COLUMN important INTEGER NOT NULL DEFAULT 0')
+    entry_columns = {row['name'] for row in db.execute('PRAGMA table_info(workspace_entries)')}
+    if 'category' not in entry_columns:
+        db.execute("ALTER TABLE workspace_entries ADD COLUMN category TEXT NOT NULL DEFAULT ''")
+        db.execute("UPDATE workspace_entries SET category='life' WHERE kind='note'")
+    if 'content_rich' not in entry_columns:
+        db.execute("ALTER TABLE workspace_entries ADD COLUMN content_rich TEXT NOT NULL DEFAULT ''")
+    if 'note_folder' not in entry_columns:
+        db.execute('ALTER TABLE workspace_entries ADD COLUMN note_folder TEXT REFERENCES note_folders(id)')
+    if 'note_top' not in entry_columns:
+        db.execute('ALTER TABLE workspace_entries ADD COLUMN note_top INTEGER NOT NULL DEFAULT 0')
+    db.executescript('''
+        CREATE INDEX IF NOT EXISTS agenda_active_day ON agenda(removed, day, at_time);
+        CREATE INDEX IF NOT EXISTS agenda_completed_day ON agenda(removed, completed_day);
+        CREATE INDEX IF NOT EXISTS entries_active_kind ON workspace_entries(removed, kind, pinned DESC, updated DESC);
+        CREATE INDEX IF NOT EXISTS entries_note_folder ON workspace_entries(note_folder);
+    ''')
+    planner_journal.initialize(db)
+
+
+def database():
+    return current_app.extensions['workspace_database']()
+
+
+def day_value(value):
+    try:
+        if isinstance(value, str) and date.fromisoformat(value).isoformat() == value:
+            return value
+    except ValueError:
+        pass
+    abort(400, '请选择有效的日期')
+
+
+def text_value(value, maximum, required=False):
+    if not isinstance(value, str) or len(value) > maximum or '\x00' in value:
+        abort(400, f'内容最多 {maximum} 个字符')
+    if required and not value.strip():
+        abort(400, '请填写标题')
+    return value.strip() if required else value
+
+
+def body():
+    value = request.get_json(silent=True)
+    if not isinstance(value, dict):
+        abort(400, '请检查输入内容')
+    return value
+
+
+def workspace_today():
+    return datetime.now(WORKSPACE_TZ).date().isoformat()
+
+
+def preference(db, key):
+    row = db.execute('SELECT content,revision FROM planner_preferences WHERE key=?', (key,)).fetchone()
+    return dict(row) if row else {'content': '', 'revision': 0}
+
+
+@planner.get('/journal')
+def journal_dates():
+    start = day_value(request.args.get('start'))
+    end = day_value(request.args.get('end'))
+    if start > end:
+        abort(400, '结束日期不能早于开始日期')
+    with database() as db:
+        return jsonify(dates=planner_journal.saved_days(db, start, end))
+
+
+@planner.get('/journal/<day>')
+def journal_day(day):
+    day = day_value(day)
+    with database() as db:
+        record = planner_journal.get_day(db, day)
+        record['weather_snapshot'] = planner_journal.get_weather(db, day)
+        return jsonify(record)
+
+
+@planner.put('/journal/<day>/weather')
+def save_journal_weather(day):
+    day = day_value(day)
+    if day != workspace_today():
+        abort(400, '天气只会在当天记录。')
+    if request.content_length is not None and request.content_length > 4096:
+        abort(400, '天气数据过长。')
+    data = body()
+    with database() as db:
+        try:
+            return jsonify(planner_journal.save_weather(db, day, data))
+        except ValueError as error:
+            abort(400, str(error))
+
+
+def journal_changes(value):
+    changes = {key: text_value(value[key], limit) for key, limit in planner_journal.TEXT_LIMITS.items()
+               if key in value}
+    if 'goal_status' in value:
+        if value['goal_status'] not in planner_journal.GOAL_STATUSES:
+            abort(400, '请选择有效的目标完成状态')
+        changes['goal_status'] = value['goal_status']
+    if 'body_rich' in value:
+        try:
+            rich = value['body_rich']
+            changes['body_rich'] = rich
+            if rich != '':
+                changes['body'] = planner_journal.rich_body_text(rich)
+        except ValueError as error:
+            abort(400, str(error))
+
+    return changes
+
+
+@planner.put('/journal/<day>')
+def save_journal_day(day):
+    day = day_value(day)
+    if request.content_length is not None and request.content_length > 1_500_000:
+        return jsonify(error='这篇记录太长，请缩短内容后再保存。'), 413
+    value = body()
+    revision = value.get('revision')
+    if type(revision) is not int or revision < 0:
+        abort(400, '记录版本无效，请重新打开这一天')
+    changes = journal_changes(value)
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        current = planner_journal.get_day(db, day)
+        if revision != current['revision']:
+            return jsonify(error='另一台设备更新了这一天的记录，请核对后再保存。', journal=current), 409
+        if 'body_rich' not in changes and 'body' in changes and changes['body'] != current['body']:
+            changes['body_rich'] = ''
+        return jsonify(planner_journal.update_day(db, current, changes))
+
+
+@planner.get('/planner')
+def read():
+    start = day_value(request.args.get('start'))
+    end = day_value(request.args.get('end'))
+    today = day_value(request.args.get('today'))
+    if not 0 <= (date.fromisoformat(end) - date.fromisoformat(start)).days <= 70:
+        abort(400, '请选择有效的日期范围')
+    with database() as db:
+        items = db.execute('''SELECT a.*, f.name AS file_name FROM agenda a
+            LEFT JOIN files f ON a.file_id=f.id AND f.trashed IS NULL
+            WHERE a.removed IS NULL AND (a.day BETWEEN ? AND ? OR (a.kind='task' AND a.completed=0 AND a.day<?)
+            OR a.day BETWEEN ? AND date(?, '+14 days') OR a.completed_day=?
+            OR (a.important=1 AND a.completed=0 AND a.day>=?))
+            ORDER BY a.day, a.at_time, a.updated''', (start, end, today, today, today, today, today))
+        note = preference(db, 'note')
+        weather = preference(db, 'weather')
+        return jsonify(items=[dict(row) for row in items], note=note, weather=weather)
+
+
+def agenda_values(db, value, old=None):
+    old = dict(old) if old else {}
+    value = {**old, **value}
+    title = text_value(value.get('title'), 160, required=True)
+    day = day_value(value.get('day'))
+    kind = value.get('kind')
+    if kind not in ('task', 'event'):
+        abort(400, '请选择待办或日程')
+    at_time = value.get('at_time', '')
+    if not isinstance(at_time, str) or (at_time and not (
+        len(at_time) == 5 and at_time[2] == ':' and at_time[:2].isascii()
+        and at_time[:2].isdigit() and at_time[3:].isascii() and at_time[3:].isdigit()
+        and int(at_time[:2]) < 24 and int(at_time[3:]) < 60
+    )):
+        abort(400, '请输入有效的时间')
+    detail = text_value(value.get('detail', ''), 2000)
+    completed = value.get('completed', False)
+    if type(completed) not in (bool, int) or completed not in (True, False):
+        abort(400, '完成状态无效')
+    important = value.get('important', False)
+    if type(important) not in (bool, int) or important not in (True, False):
+        abort(400, '提醒状态无效')
+    file_id = value.get('file_id') or None
+    if file_id is not None and file_id != old.get('file_id'):
+        if not isinstance(file_id, str) or not db.execute(
+            'SELECT 1 FROM files WHERE id=? AND trashed IS NULL', (file_id,)
+        ).fetchone():
+            abort(404, '关联文件不存在或已移入回收站')
+    return kind, title, day, at_time, detail, int(completed and kind == 'task'), file_id, time.time(), int(important)
+
+
+@planner.post('/agenda')
+def add():
+    value = body()
+    item_id = uuid.uuid4().hex
+    with database() as db:
+        values = agenda_values(db, value)
+        db.execute('''INSERT INTO agenda(id,kind,title,day,at_time,detail,completed,file_id,updated,important,completed_day)
+                      VALUES (?,?,?,?,?,?,?,?,?,?,?)''', (item_id, *values, workspace_today() if values[5] else None))
+    return jsonify(id=item_id), 201
+
+
+@planner.patch('/agenda/<item_id>')
+def change(item_id):
+    value = body()
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        row = db.execute('SELECT * FROM agenda WHERE id=? AND removed IS NULL', (item_id,)).fetchone()
+        if row is None:
+            abort(404, '条目不存在')
+        values = agenda_values(db, value, row)
+        completed_day = (row['completed_day'] or workspace_today()) if values[5] else None
+        db.execute('''UPDATE agenda SET kind=?,title=?,day=?,at_time=?,detail=?,completed=?,file_id=?,updated=?,important=?,
+                      completed_day=? WHERE id=?''', (*values, completed_day, item_id))
+    return jsonify(ok=True)
+
+
+@planner.delete('/agenda/<item_id>')
+def remove(item_id):
+    with database() as db:
+        result = db.execute('UPDATE agenda SET removed=? WHERE id=? AND removed IS NULL', (time.time(), item_id))
+        if not result.rowcount:
+            abort(404, '条目不存在')
+    return jsonify(ok=True)
+
+
+@planner.post('/agenda/<item_id>/restore')
+def restore_agenda(item_id):
+    with database() as db:
+        if not db.execute('UPDATE agenda SET removed=NULL WHERE id=? AND removed IS NOT NULL', (item_id,)).rowcount:
+            abort(404, '找不到已删除的条目')
+    return jsonify(ok=True)
+
+
+def entry_values(db, value, existing=None):
+    changes = value
+    value = {**(dict(existing) if existing else {}), **changes}
+    kind = value.get('kind')
+    status = value.get('status', 'active')
+    pinned = value.get('pinned', False)
+    if kind not in ('project', 'note') or status not in ('active', 'planned', 'done'):
+        abort(400, '项目或笔记状态无效')
+    if type(pinned) not in (int, bool) or pinned not in (0, 1):
+        abort(400, '收藏状态无效')
+    content = text_value(value.get('content', ''), 20000)
+    category, rich, folder, top = '', '', None, 0
+    if kind == 'note':
+        old_category = existing['category'] if existing and existing['kind'] == 'note' else 'life'
+        category = changes.get('category', old_category)
+        if category not in NOTE_CATEGORIES:
+            abort(400, '请选择技术文章、生活记录或格物思考')
+        folder = changes.get('note_folder', value.get('note_folder') if category == old_category else None)
+        if folder is not None and (not isinstance(folder, str) or not db.execute(
+            'SELECT 1 FROM note_folders WHERE id=? AND category=?', (folder, category)
+        ).fetchone()):
+            abort(400, '请选择该分类下仍存在的笔记文件夹')
+        top = value.get('note_top', 0)
+        if type(top) not in (int, bool) or top not in (0, 1):
+            abort(400, '置顶状态无效')
+        if 'content_rich' in changes or (existing and content == existing['content']):
+            rich = value.get('content_rich', '')
+        if 'content_rich' in changes and rich != '':
+            try:
+                content = planner_journal.rich_body_text(rich, note_images=True)
+            except ValueError as error:
+                abort(400, str(error))
+    return (kind, text_value(value.get('title'), 160, required=True), content,
+            status if kind == 'project' else 'active', int(pinned), category, rich, folder, int(top))
+
+
+def insert_entry(db, item_id, value):
+    return db.execute(f'''INSERT INTO workspace_entries (id,{ENTRY_FIELDS},updated)
+                          VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING''',
+                      (item_id, *entry_values(db, value), time.time()))
+
+
+def read_entry(db, item_id):
+    return db.execute('SELECT * FROM workspace_entries WHERE id=?', (item_id,)).fetchone()
+
+
+@planner.get('/workspace/entries')
+def workspace_entries():
+    with database() as db:
+        db.execute('BEGIN')
+        rows = db.execute('SELECT * FROM workspace_entries WHERE removed IS NULL ORDER BY pinned DESC, updated DESC')
+        trash = db.execute("SELECT * FROM workspace_entries WHERE kind='note' AND removed IS NOT NULL ORDER BY removed DESC")
+        folders = db.execute('SELECT * FROM note_folders ORDER BY name, id')
+        return jsonify(entries=[dict(row) for row in rows], note_folders=[dict(row) for row in folders],
+                       trashed_notes=[dict(row) for row in trash])
+
+
+@planner.post('/workspace/entries')
+def create_entry():
+    value = body()
+    requested_id = import_id(value['id']) if value.get('kind') == 'note' and 'id' in value else None
+    item_id = requested_id or uuid.uuid4().hex
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        existing = read_entry(db, item_id) if requested_id else None
+        if existing is not None:
+            if existing['kind'] != 'note' or existing['removed'] is not None:
+                abort(409, '这篇笔记已被移走，请先保留草稿。')
+            return jsonify(id=item_id, entry=dict(existing), created=False)
+        insert_entry(db, item_id, value)
+        return jsonify(id=item_id, entry=dict(read_entry(db, item_id)), created=True), 201
+
+
+@planner.patch('/workspace/entries/<item_id>')
+def change_entry(item_id):
+    value = body()
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        row = read_entry(db, item_id)
+        if row is None or row['removed'] is not None:
+            abort(404, '条目不存在')
+        if 'expected' in value and row['updated'] != value['expected']:
+            abort(409, '另一台设备更新了这条内容，请保留草稿后重新打开。')
+        updated = time.time()
+        db.execute('''UPDATE workspace_entries SET kind=?,title=?,content=?,status=?,pinned=?,
+                      category=?,content_rich=?,note_folder=?,note_top=?,updated=? WHERE id=?''',
+                   (*entry_values(db, value, row), updated, item_id))
+        return jsonify(updated=updated, entry=dict(read_entry(db, item_id)))
+
+
+@planner.delete('/workspace/entries/<item_id>')
+def remove_entry(item_id):
+    value = request.get_json(silent=True) or {}
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        row = read_entry(db, item_id)
+        if isinstance(value, dict) and 'expected' in value and row and row['updated'] != value['expected']:
+            abort(409, '这条内容已有新版本，请刷新后再删除。')
+        if not db.execute('UPDATE workspace_entries SET removed=? WHERE id=? AND removed IS NULL',
+                          (time.time(), item_id)).rowcount:
+            abort(404, '条目不存在')
+    return jsonify(ok=True)
+
+
+@planner.post('/workspace/entries/<item_id>/restore')
+def restore_entry(item_id):
+    with database() as db:
+        if not db.execute('UPDATE workspace_entries SET removed=NULL WHERE id=? AND removed IS NOT NULL',
+                          (item_id,)).rowcount:
+            abort(404, '找不到已删除的条目')
+    return jsonify(ok=True)
+
+
+def note_folder_name(value):
+    name = text_value(value, 60, required=True)
+    if any(ord(char) < 32 for char in name):
+        abort(400, '文件夹名称不能包含控制字符')
+    return name
+
+
+@planner.post('/workspace/note-folders')
+def create_note_folder():
+    value = body()
+    category = value.get('category')
+    if category not in NOTE_CATEGORIES:
+        abort(400, '请选择笔记分类')
+    name = note_folder_name(value.get('name'))
+    folder_id = uuid.uuid4().hex
+    with database() as db:
+        if not db.execute('INSERT INTO note_folders VALUES(?,?,?) ON CONFLICT(category,name) DO NOTHING',
+                          (folder_id, category, name)).rowcount:
+            abort(409, '此分类下已有同名文件夹')
+    return jsonify(id=folder_id, category=category, name=name), 201
+
+
+@planner.patch('/workspace/note-folders/<folder_id>')
+def rename_note_folder(folder_id):
+    name = note_folder_name(body().get('name'))
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        row = db.execute('SELECT category FROM note_folders WHERE id=?', (folder_id,)).fetchone()
+        if row is None:
+            abort(404, '找不到笔记文件夹')
+        if db.execute('SELECT 1 FROM note_folders WHERE category=? AND name=? AND id<>?',
+                      (row['category'], name, folder_id)).fetchone():
+            abort(409, '此分类下已有同名文件夹')
+        db.execute('UPDATE note_folders SET name=? WHERE id=?', (name, folder_id))
+    return jsonify(ok=True)
+
+
+@planner.delete('/workspace/note-folders/<folder_id>')
+def delete_note_folder(folder_id):
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        db.execute('UPDATE workspace_entries SET note_folder=NULL, updated=? WHERE note_folder=?',
+                   (time.time(), folder_id))
+        if not db.execute('DELETE FROM note_folders WHERE id=?', (folder_id,)).rowcount:
+            abort(404, '找不到笔记文件夹')
+    return jsonify(ok=True)
+
+
+@planner.get('/workspace/search')
+def search_workspace():
+    query = text_value(request.args.get('q', ''), 100).strip()
+    if not query:
+        return jsonify(results=[])
+    with database() as db:
+        groups = (
+            ("SELECT id,kind,title,day AS hint FROM agenda WHERE removed IS NULL AND "
+             "(instr(lower(title),lower(?)) OR instr(lower(detail),lower(?))) ORDER BY updated DESC LIMIT 8", 2),
+            ("SELECT id,kind,title,substr(content,1,90) AS hint FROM workspace_entries WHERE removed IS NULL AND "
+             "(instr(lower(title),lower(?)) OR instr(lower(content),lower(?))) ORDER BY pinned DESC,updated DESC LIMIT 8", 2),
+            ("SELECT id,'file' AS kind,name AS title,'' AS hint FROM files WHERE trashed IS NULL AND "
+             "instr(lower(name),lower(?)) ORDER BY modified DESC LIMIT 8", 1),
+            ("""SELECT day AS id,'journal' AS kind,day AS title,substr(json_extract(content,'$.body'),1,90) AS hint
+                FROM planner_journal WHERE instr(day,?) OR EXISTS (
+                SELECT 1 FROM json_each(content) WHERE key!='body_rich' AND instr(lower(value),lower(?)))
+                ORDER BY day DESC LIMIT 8""", 2),
+            ("""SELECT 'quick-note' AS id,'quick-note' AS kind,'速记' AS title,substr(content,1,90) AS hint
+                FROM planner_preferences WHERE key='note' AND instr(lower(content),lower(?))""", 1),
+        )
+        if db.execute("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='bookmarks'").fetchone():
+            bm_cols = {row['name'] for row in db.execute('PRAGMA table_info(bookmarks)')}
+            if 'note' in bm_cols:
+                groups += (("SELECT id,'bookmark' AS kind,title,url AS hint FROM bookmarks WHERE removed IS NULL AND "
+                            "(instr(lower(title),lower(?)) OR instr(lower(url),lower(?)) OR instr(lower(note),lower(?))) "
+                            "ORDER BY updated DESC LIMIT 8", 3),)
+            else:
+                groups += (("SELECT id,'bookmark' AS kind,title,url AS hint FROM bookmarks WHERE removed IS NULL AND "
+                            "(instr(lower(title),lower(?)) OR instr(lower(url),lower(?))) ORDER BY updated DESC LIMIT 8", 2),)
+        results = [dict(row) for sql, count in groups for row in db.execute(sql, (query,) * count)]
+    return jsonify(results=results)
+
+
+@planner.get('/agenda/<item_id>')
+def read_agenda(item_id):
+    with database() as db:
+        row = db.execute('SELECT * FROM agenda WHERE id=? AND removed IS NULL', (item_id,)).fetchone()
+        if not row:
+            abort(404, '条目不存在')
+        return jsonify(dict(row))
+
+
+@planner.get('/workspace/export')
+def export_workspace():
+    with database() as db:
+        db.execute('BEGIN')
+        data = {'format': 'personal-workstation', 'version': 1}
+        data['agenda'] = [dict(row) for row in db.execute('SELECT * FROM agenda WHERE removed IS NULL')]
+        data['entries'] = [dict(row) for row in db.execute('SELECT * FROM workspace_entries WHERE removed IS NULL')]
+        data['note_folders'] = [dict(row) for row in db.execute('SELECT * FROM note_folders')]
+        data['journal'] = [
+            {**json.loads(row['content']), 'day': row['day']}
+            for row in db.execute('SELECT day,content FROM planner_journal ORDER BY day')
+        ]
+        data['weather'] = [dict(row) for row in db.execute('SELECT * FROM planner_journal_weather ORDER BY day')]
+        data['quick_note'] = preference(db, 'note')['content']
+    response = jsonify(data)
+    response.headers['Content-Disposition'] = f'attachment; filename="workstation-{workspace_today()}.json"'
+    return response
+
+
+def import_id(value):
+    if not isinstance(value, str) or not re.fullmatch('[a-f0-9]{32}', value):
+        abort(400, '导入文件包含无效的条目编号')
+    return value
+
+
+@planner.post('/workspace/import')
+def import_workspace():
+    if request.content_length is None or request.content_length > 16 * 1024**2:
+        return jsonify(error='导入文件最多 16 MB'), 413
+    data = body()
+    if data.get('format') != 'personal-workstation' or data.get('version') != 1:
+        abort(400, '请选择工作站导出的 JSON 文件')
+    groups = {key: data.get(key, []) for key in ('agenda', 'entries', 'journal', 'weather', 'note_folders')}
+    for rows in groups.values():
+        if not isinstance(rows, list) or len(rows) > 10000 or not all(isinstance(row, dict) for row in rows):
+            abort(400, '导入文件中有无效或过多的记录')
+    note = text_value(data.get('quick_note', ''), 20000)
+    added = 0
+    skipped = 0
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        for row in groups['agenda']:
+            item_id = import_id(row.get('id'))
+            file_id = row.get('file_id')
+            if not isinstance(file_id, str) or not db.execute(
+                'SELECT 1 FROM files WHERE id=? AND trashed IS NULL', (file_id,)
+            ).fetchone():
+                row = {**row, 'file_id': None}
+            values = agenda_values(db, row)
+            completion = day_value(row.get('completed_day') or row['day']) if values[5] else None
+            added += db.execute('''INSERT INTO agenda(id,kind,title,day,at_time,detail,completed,file_id,updated,important,completed_day)
+                                  VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING''',
+                                (item_id, *values, completion)).rowcount
+        folder_ids = {}
+        for row in groups['note_folders']:
+            folder_id = import_id(row.get('id'))
+            category, name = row.get('category'), note_folder_name(row.get('name'))
+            if category not in NOTE_CATEGORIES:
+                abort(400, '导入文件包含无效的笔记分类')
+            existing = db.execute('SELECT * FROM note_folders WHERE category=? AND name=?',
+                                  (category, name)).fetchone()
+            if existing:
+                folder_ids[folder_id] = existing['id']
+                continue
+            if db.execute('SELECT 1 FROM note_folders WHERE id=?', (folder_id,)).fetchone():
+                folder_ids[folder_id] = uuid.uuid4().hex
+            target = folder_ids.setdefault(folder_id, folder_id)
+            db.execute('INSERT INTO note_folders VALUES(?,?,?)', (target, category, name))
+            added += 1
+        for row in groups['entries']:
+            folder = row.get('note_folder')
+            if folder is not None:
+                row = {**row, 'note_folder': folder_ids.get(import_id(folder))}
+            added += insert_entry(db, import_id(row.get('id')), row).rowcount
+        for row in groups['journal']:
+            current = planner_journal.get_day(db, day_value(row.get('day')))
+            if not current['revision']:
+                planner_journal.update_day(db, current, journal_changes(row))
+                added += 1
+        for row in groups['weather']:
+            day = day_value(row.get('day'))
+            if not planner_journal.get_weather(db, day):
+                try:
+                    planner_journal.save_weather(db, day, row)
+                except ValueError as error:
+                    abort(400, str(error))
+                added += 1
+        skipped = sum(map(len, groups.values())) - added
+        if note:
+            imported_note = db.execute(
+                "INSERT INTO planner_preferences VALUES ('note',?,1) ON CONFLICT(key) DO NOTHING", (note,)
+            ).rowcount
+            added += imported_note
+            skipped += 1 - imported_note
+    return jsonify(added=added, skipped=skipped)
+
+
+@planner.put('/planner/note')
+def save_note():
+    value = body()
+    content = text_value(value.get('content'), 20000)
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        current = preference(db, 'note')
+        if value.get('revision') != current['revision']:
+            return jsonify(error='另一台设备更新了速记。复制当前草稿后，可载入最新内容。', note=current), 409
+        revision = current['revision'] + 1
+        db.execute("INSERT OR REPLACE INTO planner_preferences VALUES ('note',?,?)", (content, revision))
+    return jsonify(content=content, revision=revision)
+
+
+@planner.put('/planner/weather')
+def save_weather():
+    value = body()
+    name = text_value(value.get('name'), 100, required=True)
+    lat, lon = value.get('lat'), value.get('lon')
+    if not all(type(n) in (int, float) for n in (lat, lon)) or not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        abort(400, '城市坐标无效')
+    data = {'name': name, 'lat': round(lat, 4), 'lon': round(lon, 4)}
+    with database() as db:
+        db.execute("INSERT OR REPLACE INTO planner_preferences VALUES ('weather',?,1)", (json.dumps(data),))
+    return jsonify(city=data)

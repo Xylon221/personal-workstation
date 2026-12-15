@@ -1,0 +1,27 @@
+[Unit]
+Description=Private Office to PDF preview worker
+After=workstation.service
+[Service]
+Type=simple
+User=workstation
+Group=workstation
+WorkingDirectory=/opt/personal-workstation
+Environment=HOME=/var/lib/personal-workstation
+Environment=WORKSTATION_DATA=/var/lib/personal-workstation
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 /opt/personal-workstation/app.py worker
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateNetwork=true
+RestrictAddressFamilies=AF_UNIX
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/personal-workstation
+UMask=0077
+MemoryMax=1G
+TasksMax=128
+CPUQuota=100%
+[Install]
+WantedBy=multi-user.target

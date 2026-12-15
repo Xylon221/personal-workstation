@@ -1,0 +1,28 @@
+[Unit]
+Description=Personal private document workstation
+After=network.target
+[Service]
+Type=simple
+User=workstation
+Group=www-data
+WorkingDirectory=/opt/personal-workstation
+Environment=WORKSTATION_DATA=/var/lib/personal-workstation
+Environment=WORKSTATION_ORIGIN=https://124.222.63.80
+Environment=PYTHONDONTWRITEBYTECODE=1
+RuntimeDirectory=personal-workstation
+RuntimeDirectoryMode=0750
+ExecStart=/usr/bin/gunicorn --bind unix:/run/personal-workstation/app.sock --umask 0o007 --workers 1 --threads 4 --timeout 1800 --access-logfile - --error-logfile - app:app
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateNetwork=true
+RestrictAddressFamilies=AF_UNIX
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/personal-workstation /run/personal-workstation
+UMask=0077
+MemoryMax=512M
+TasksMax=64
+[Install]
+WantedBy=multi-user.target

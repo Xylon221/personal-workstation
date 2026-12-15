@@ -1,0 +1,225 @@
+/* The same scenic resources connect the lock screen, login and the work area. */
+@font-face {
+  font-family: "Workspace Signature Kai";
+  src: url("/static/signature-kai.woff?v=night1") format("woff");
+  font-style: normal; font-weight: 400; font-display: swap;
+}
+.scenic-surface {
+  --photo: var(--daily-wallpaper, url("/static/scene-valley.webp"));
+  --scene-ratio: var(--wallpaper-ratio,1.5);
+  --scene-width: max(calc(100% + 24px),calc((100dvh + 24px) * var(--scene-ratio)));
+  --scene-height: max(calc((100vw + 24px) / var(--scene-ratio)),calc(100dvh + 24px));
+  min-height: 100dvh; isolation: isolate; position: relative; overflow: hidden; color: #fff; background: #172c40;
+}
+.scenic-depth,.scenic-shade,.scenic-air { position: absolute; inset: 0; pointer-events: none; }
+.scenic-depth { z-index: -1; overflow: hidden; }
+.scenic-picture,.scenic-foreground {
+  position: absolute; left: 50%; top: 50%; pointer-events: none; width: var(--scene-width);
+  aspect-ratio: var(--scene-ratio); background-size: 100% 100%; background-repeat: no-repeat;
+  transition: transform 440ms var(--timing);
+}
+.scenic-picture { background-image: var(--photo); transform: translate3d(calc(-50% + var(--scene-x,0px)),calc(-50% + var(--scene-y,0px)),0); }
+.scenic-foreground {
+  --wallpaper-layer-opacity: .96;
+  z-index: 2; clip-path: var(--ridge, inset(100% 0 0)); opacity: var(--wallpaper-layer-opacity);
+  transform: translate3d(calc(-50% + var(--foreground-x,0px)),calc(-50% + var(--foreground-y,0px)),0);
+}
+.scenic-shade { background: linear-gradient(180deg,#061627ad 0%,transparent 45%,#061521b3), linear-gradient(90deg,#07192b57,transparent 65%); }
+.scenic-air { background: radial-gradient(ellipse at 68% 18%,#b5d4e332,transparent 56%); transform: translate3d(var(--air-x,0px),var(--air-y,0px),0); transition: transform 480ms var(--timing); }
+.scenic-surface[data-wallpaper-change="true"] :is(.scenic-picture,.scenic-foreground) { animation: wallpaper-reveal 440ms var(--timing); }
+@keyframes wallpaper-reveal { from { opacity: .6; } to { opacity: var(--wallpaper-layer-opacity,1); } }
+
+/* Ridges are measured in image coordinates, so they stay aligned as the cover crops. */
+:root[data-wallpaper="banff"] {
+  --clock-ridge: .38; --mobile-clock-ridge: .38;
+  --ridge: polygon(0 44%,11% 47%,16% 48%,23% 42%,27% 43%,32% 39%,39% 38%,43% 36%,48% 39%,53% 36%,59% 43%,64% 37%,70% 33%,74% 31%,80% 32%,87% 27%,91% 29%,100% 27%,100% 100%,0 100%);
+  --mobile-ridge: polygon(0 39%,12% 38%,17% 38%,23% 39%,29% 37%,35% 36%,39% 38%,45% 40%,49% 38%,53% 36%,60% 38%,66% 36%,72% 39%,80% 36%,86% 35%,91% 33%,96% 31%,100% 33%,100% 100%,0 100%);
+}
+:root[data-wallpaper="banff-dawn"] {
+  --clock-ridge: .21; --mobile-clock-ridge: .18;
+  --ridge: polygon(0 6%,9% 5%,15% 6%,20% 14%,24% 21%,29% 22%,34% 20%,39% 15%,45% 14%,50% 17%,56% 20%,61% 23%,65% 22%,72% 27%,79% 31%,89% 35%,95% 33%,100% 35%,100% 100%,0 100%);
+  --mobile-ridge: polygon(0 24%,8% 22%,14% 20%,20% 15%,26% 15%,31% 16%,36% 14%,42% 14%,48% 17%,55% 18%,64% 21%,72% 23%,77% 23%,83% 21%,89% 24%,95% 25%,100% 29%,100% 100%,0 100%);
+}
+:root[data-wallpaper="ayllon"] {
+  --clock-ridge: .42; --mobile-clock-ridge: .38;
+  --ridge: polygon(0 66%,9% 63%,21% 57%,27% 53%,32% 44%,37% 38%,42% 33%,47% 35%,52% 42%,58% 49%,65% 51%,73% 52%,83% 46%,90% 49%,100% 50%,100% 100%,0 100%);
+  --mobile-ridge: polygon(0 50%,10% 46%,17% 40%,24% 36%,31% 34%,39% 33%,46% 34%,52% 37%,60% 43%,66% 47%,74% 53%,85% 52%,93% 54%,100% 55%,100% 100%,0 100%);
+}
+:root[data-wallpaper="bavarian-pines"] {
+  --clock-ridge: .66; --mobile-clock-ridge: .62;
+  --ridge: polygon(0 67%,8% 62%,14% 57%,17% 44%,21% 32%,24% 51%,30% 59%,37% 65%,44% 70%,47% 65%,51% 61%,57% 71%,66% 73%,74% 70%,83% 73%,90% 71%,96% 65%,100% 67%,100% 100%,0 100%);
+  --mobile-ridge: polygon(0 66%,13% 69%,24% 62%,34% 65%,44% 69%,51% 63%,59% 67%,68% 70%,76% 74%,85% 67%,94% 70%,100% 69%,100% 100%,0 100%);
+}
+:root[data-wallpaper="death-valley"] {
+  --clock-ridge: .62; --mobile-clock-ridge: .51;
+  --ridge: polygon(0 59%,8% 60%,16% 63%,23% 59%,28% 56%,32% 54%,34% 55%,39% 59%,46% 62%,54% 65%,61% 66%,68% 65%,75% 64%,83% 66%,89% 64%,95% 62%,100% 63%,100% 100%,0 100%);
+  --mobile-ridge: polygon(0 47%,11% 44%,21% 45%,30% 43%,33% 44%,43% 45%,53% 46%,62% 44%,71% 43%,81% 45%,90% 43%,96% 42%,100% 43%,100% 100%,0 100%);
+}
+:root[data-wallpaper="geiranger"] {
+  --clock-ridge: .44; --mobile-clock-ridge: .40;
+  --ridge: polygon(0 20%,7% 25%,16% 29%,23% 33%,31% 37%,35% 40%,38% 48%,42% 58%,46% 64%,50% 63%,54% 52%,61% 42%,68% 26%,72% 13%,79% 5%,87% 4%,95% 3%,100% 4%,100% 100%,0 100%);
+  --mobile-ridge: polygon(0 40%,5% 48%,15% 53%,23% 60%,29% 68%,39% 57%,49% 49%,59% 39%,67% 27%,74% 22%,81% 15%,88% 8%,96% 4%,100% 4%,100% 100%,0 100%);
+}
+:root[data-wallpaper="iceland-coast"] {
+  --wallpaper-ratio: 1.333333; --clock-ridge: .29; --mobile-clock-ridge: .27;
+  --ridge: polygon(0 100%,13% 26%,23% 25%,35% 25%,42% 24%,52% 25%,63% 26%,71% 27%,74% 30%,80% 32%,91% 30%,100% 27%,100% 100%);
+  --mobile-ridge: polygon(0 26%,14% 25%,27% 24%,40% 24%,55% 25%,69% 26%,82% 27%,91% 30%,100% 30%,100% 100%,0 100%);
+}
+:root[data-wallpaper="lofoten"] {
+  --clock-ridge: .44; --mobile-clock-ridge: .44;
+  --ridge: polygon(0 50%,5% 53%,13% 49%,20% 46%,28% 46%,35% 45%,43% 43%,50% 46%,57% 44%,65% 43%,70% 39%,77% 31%,84% 26%,91% 20%,96% 16%,100% 13%,100% 100%,0 100%);
+  --mobile-ridge: polygon(0 49%,12% 47%,24% 44%,36% 43%,47% 46%,60% 44%,73% 43%,83% 40%,94% 34%,100% 29%,100% 100%,0 100%);
+}
+:root[data-wallpaper="patagonia"] {
+  --clock-ridge: .63; --mobile-clock-ridge: .62;
+  --ridge: polygon(0 67%,12% 67%,21% 65%,28% 65%,35% 62%,43% 60%,48% 57%,54% 59%,60% 58%,68% 62%,77% 65%,85% 66%,100% 67%,100% 100%,0 100%);
+  --mobile-ridge: polygon(0 67%,13% 65%,25% 63%,37% 60%,48% 57%,60% 59%,70% 58%,79% 62%,91% 64%,100% 66%,100% 100%,0 100%);
+}
+:root[data-wallpaper="skogafoss"] {
+  --wallpaper-ratio: 1.333333; --clock-ridge: .31; --mobile-clock-ridge: .31;
+  --ridge: polygon(0 24%,11% 23%,21% 24%,30% 25%,40% 28%,49% 31%,57% 32%,66% 29%,76% 27%,83% 27%,91% 32%,100% 28%,100% 100%,0 100%);
+  --mobile-ridge: polygon(0 25%,14% 27%,24% 28%,35% 30%,46% 32%,57% 31%,69% 29%,82% 26%,93% 27%,100% 28%,100% 100%,0 100%);
+}
+
+.portal {
+  --clock-size: clamp(82px,min(15vw,21vh),196px);
+  display: grid; justify-items: center; padding: clamp(25px,5vh,52px) clamp(12px,4vw,51px) max(38px,env(safe-area-inset-bottom)); cursor: pointer;
+}
+.portal :is(.scenic-picture,.scenic-foreground) {
+  background-image: linear-gradient(180deg,#06182d95,#102b484d 42%,#0b203654 68%,#061521cd),
+    linear-gradient(90deg,#0f2d4c36,#203a5430 60%,#10263e26),var(--photo);
+}
+.portal .scenic-shade { display: none; }
+.portal .scenic-air { opacity: .22; }
+.portal-clock {
+  position: absolute; inset-inline: 0;
+  top: clamp(27px,calc(50% + (var(--clock-ridge,.40) - .5) * var(--scene-height) - var(--clock-size) - 22px),42vh);
+  text-align: center; text-shadow: 0 3px 24px #0b223980;
+}
+.portal-clock p { position: relative; z-index: 3; font-family: var(--font-display); font-size: clamp(.95rem,2vw,1.22rem); font-weight: 560; letter-spacing: .01em; }
+.portal-clock :is(time,.portal-clock-face) { display: block; font-family: var(--font-display); font-size: var(--clock-size); font-weight: 260; line-height: 1; letter-spacing: -.06em; font-variant-numeric: tabular-nums; padding-right: .05em; }
+.portal-clock time { position: relative; z-index: 1; }
+.portal-clock-face {
+  position: absolute; inset: auto 0 0; z-index: 3; pointer-events: none;
+  --clock-mask: linear-gradient(#000 74%,transparent 88%);
+  -webkit-mask-image: var(--clock-mask); mask-image: var(--clock-mask);
+}
+.portal-stage { z-index: 3; display: grid; position: relative; align-items: center; justify-items: center; width: min(100%,1250px); min-width: 0; pointer-events: none; }
+.portal-content { align-self: end; text-align: center; max-width: 100%; }
+.portal-links { display: flex; gap: 7px; flex-wrap: wrap; justify-content: center; pointer-events: auto; }
+.portal-link, .landscape-header .home-link {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 45px; padding-inline: 13px; border-radius: 100px;
+  color: white; border: 1px solid #e9f6ff78; background: linear-gradient(155deg,#edf6ff22,transparent 62%),#122b4590;
+  -webkit-backdrop-filter: blur(14px) saturate(1.32); backdrop-filter: blur(14px) saturate(1.32);
+  box-shadow: inset 0 1px #f1faff65,inset 0 -1px #06152645,0 5px 20px #091a334e;
+  font-size: .88rem; font-weight: 630; transition: background 180ms var(--timing), box-shadow 180ms var(--timing);
+}
+.portal-link:hover, .landscape-header .home-link:hover { background-color: #3b5d83a6; box-shadow: inset 0 1px #fff9,0 6px 23px #091a3360; text-decoration: none; }
+.portal-link svg { width: 16px; height: 16px; }
+.portal-primary { background: #edf5ffe4; color: #18344e; }
+.portal-primary:hover { color: #152b44; background: white; }
+.portal .portal-inscription {
+  position: fixed; z-index: 6;
+  inset: auto clamp(24px, 3.6vw, 56px) clamp(26px, 4.4vh, 48px) auto;
+  border-inline-start: 0; border-inline-end: 1.5px solid #e9f2ff94;
+  padding: 6px 12px 6px 10px; text-align: right; cursor: default;
+}
+.left-inscription {
+  position: relative; color: #f2f7ff; border-inline-start: 1px solid #e9f2ff8c;
+  padding: 5px 0 5px 9px; width: fit-content; text-shadow: 0 2px 10px #061626e6;
+  pointer-events: auto; border-radius: 10px;
+  transition: text-shadow 200ms var(--timing), border-color 200ms var(--timing);
+}
+.left-inscription:is(:hover, :focus-within, .is-open) {
+  border-color: #ffffffd9;
+  text-shadow: 0 2px 14px #061626, 0 0 18px #cde6ff55;
+}
+.inscription-verse {
+  display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 8px; margin: 0;
+  font: clamp(15px, 1.5vw, 22px)/1.34 "Kaiti SC", "STKaiti", "BiauKai", "Songti SC", "STSong", "KaiTi", "FangSong", serif;
+}
+.inscription-verse p { writing-mode: vertical-rl; letter-spacing: .08em; white-space: nowrap; }
+.inscription-verse p:nth-child(2) { margin-top: 1.15em; }
+.left-inscription figcaption { margin-top: 9px; font-size: 11px; letter-spacing: .04em; color: #e8f1ffdf; }
+.left-inscription cite { font-style: normal; }
+
+/* Hover appreciation glass popover */
+.poem-appreciation {
+  position: absolute; z-index: 12; inset: auto auto calc(100% + 14px) 0;
+  width: min(388px, calc(100vw - 36px)); padding: 15px 17px 13px;
+  border: 1px solid #d8e9ff3d; border-radius: 18px;
+  background: linear-gradient(155deg, #ffffff18, transparent 58%), #0c1726de;
+  box-shadow: inset 0 1px 0 #ffffff33, 0 22px 60px #030a1599;
+  -webkit-backdrop-filter: blur(24px) saturate(1.45); backdrop-filter: blur(24px) saturate(1.45);
+  color: #f3f6fb; text-align: left; text-shadow: none;
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transform: translateY(8px) scale(.975); transform-origin: bottom left;
+  transition: opacity 220ms var(--timing), transform 220ms var(--timing), visibility 220ms var(--timing);
+}
+.portal-inscription .poem-appreciation {
+  inset: auto 0 calc(100% + 14px) auto;
+  transform-origin: bottom right;
+}
+.poem-appreciation::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 18px;
+}
+.left-inscription:is(:hover, :focus-within, .is-open) .poem-appreciation {
+  opacity: 1; visibility: visible; pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+.poem-appreciation-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.poem-tag {
+  display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 620; letter-spacing: .02em;
+}
+.poem-genre { background: #5ea8ff36; color: #b9dbff; border: 1px solid #8ec5ff3d; }
+.poem-stage { background: #ffffff1a; color: #d8e2f0; border: 1px solid #ffffff24; }
+.poem-appreciation-source { font-size: 12.5px; font-weight: 600; color: #e8eff8; margin-left: 2px; }
+.poem-appreciation-quote {
+  padding-bottom: 9px; margin-bottom: 9px; border-bottom: 1px solid #ffffff22;
+  font-family: var(--font-serif); font-size: 15px; line-height: 1.6; color: #ffffff;
+}
+.poem-appreciation-note {
+  font-family: var(--font-sans); font-size: 13.5px; line-height: 1.72; color: #d9e3f0;
+}
+.poem-appreciation-foot {
+  margin-top: 10px; font-size: 11px; color: #9ab0ca; font-variant-numeric: tabular-nums;
+}
+.landscape-login { display: grid; grid-template-rows: auto 1fr; padding: 16px clamp(16px,4vw,52px) 20px; }
+.landscape-header .home-link { min-height: 36px; }
+.landscape-stage { display: grid; grid-template-columns: auto minmax(300px,365px); gap: 21px; align-items: center; justify-content: space-between; width: min(100%,1170px); margin: 12px auto; }
+.login-panel { color: var(--ink); border-radius: var(--radius-large); padding: 17px; }
+.login-avatar { width: 50px; height: 50px; margin: 0 auto 7px; }
+.auth-form h2 { font-size: 1.31rem; font-weight: 660; text-align: center; }
+.signin-destination { text-align: center; color: var(--muted); font-size: .84rem; margin-bottom: 7px; }
+.auth-form label { display: block; font-size: .82rem; font-weight: 650; margin: 6px 0 3px; }
+.password-wrap { position: relative; }
+.password-wrap input { padding-right: 42px; }
+.password-wrap button { position: absolute; right: 1px; inset-block-start: 1px; }
+#login-error { margin-top: 5px; }
+#login-submit { margin-top: 10px; }
+.auth-foot { margin-top: 7px; display: flex; gap: 4px; justify-content: center; align-items: center; color: var(--muted); font-size: 11px; }
+.auth-foot svg { width: 13px; height: 13px; }
+@media (max-width: 767px) {
+  .scenic-surface { --photo: var(--daily-wallpaper-mobile, url("/static/scene-valley-mobile.webp")); --scene-ratio: .675; }
+  .portal { padding-block-start: 27px; --clock-size: clamp(70px,19vw,126px); }
+  .portal-clock { top: clamp(30px,calc(50% + (var(--mobile-clock-ridge,.36) - .5) * var(--scene-height) - var(--clock-size) * .9 - 20px),34vh); }
+  .scenic-foreground { clip-path: var(--mobile-ridge,inset(100% 0 0)); --wallpaper-layer-opacity: .88; }
+  .portal .portal-inscription {
+    inset: auto 16px max(142px, calc(122px + env(safe-area-inset-bottom))) auto;
+    padding: 4px 9px 4px 6px;
+  }
+  .portal .portal-inscription .inscription-verse { font-size: clamp(13px, 3.6vw, 17px); }
+  .portal .portal-inscription figcaption { font-size: 10px; }
+  .portal-inscription .poem-appreciation { width: min(340px, calc(100vw - 28px)); }
+  .portal-links { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; }
+  .portal-link { padding-inline: 5px; font-size: 12px; min-height: 44px; }
+  .portal-primary { grid-column: 1/-1; }
+  .landscape-stage { grid-template-columns: minmax(0,1fr); max-width: 390px; justify-content: stretch; align-content: center; gap: 9px; }
+  .landscape-stage .left-inscription { display: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :is(.portal-link,.landscape-header .home-link) { background: #162b45; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .portal-primary { background: #edf5ff; }
+}
+:root[data-opaque="true"] :is(.portal-link:not(.portal-primary),.landscape-header .home-link) { background: #162b45; -webkit-backdrop-filter: none; backdrop-filter: none; }

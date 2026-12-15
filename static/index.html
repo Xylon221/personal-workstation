@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>只想睡大觉 · 个人工作站</title>
+<meta name="theme-color" content="#101b29">
+<link rel="icon" href="data:,">
+<script src="/static/preferences.js?v=5.8"></script>
+<link rel="stylesheet" href="/static/style.css?v=5.6">
+<link rel="stylesheet" href="/static/landscape.css?v=5.3">
+<link rel="stylesheet" href="/static/journal.css?v=5.0">
+<link rel="stylesheet" href="/static/workspace.css?v=5.7">
+<link rel="stylesheet" href="/static/apps.css?v=5.7">
+<link rel="stylesheet" href="/static/notes.css?v=5.1">
+<link rel="stylesheet" href="/static/bookmarks.css?v=5.5">
+<script src="/static/app.js?v=5.8" defer></script>
+<script src="/static/desk.js?v=5.8" defer></script>
+<script src="/static/journal-weather.js?v=weather1" defer></script>
+<script src="/static/journal.js?v=5.0" defer></script>
+<script src="/static/wallpapers.js?v=5.8" defer></script>
+<script src="/static/workspace.js?v=5.2" defer></script>
+<script src="/static/notes.js?v=5.8" defer></script>
+<script src="/static/bookmarks.js?v=5.6" defer></script>
+<script src="/static/inscriptions.js?v=5.4" defer></script>
+<script src="/static/portal.js?v=5.8" defer></script>
+</head>
+<body>
+<main id="portal-view" class="portal scenic-surface" aria-labelledby="portal-title" hidden>
+  <h1 id="portal-title" class="sr-only" tabindex="-1">风景首页</h1>
+  <div class="scenic-depth" aria-hidden="true"><div class="scenic-picture"></div><div class="scenic-shade"></div><div class="scenic-air"></div></div>
+  <div class="portal-clock"><p id="portal-date"></p><time id="portal-time"></time><span class="portal-clock-face" aria-hidden="true"></span></div>
+  <div class="scenic-foreground" aria-hidden="true"></div>
+  <div class="portal-stage">
+    <div class="portal-content">
+      <nav class="portal-links" aria-label="进入工作站">
+        <a class="portal-link portal-primary" href="#desk"><span data-icon="grid"></span>进入工作站</a>
+        <a class="portal-link" href="#calendar"><span data-icon="calendar"></span>月历</a>
+        <a class="portal-link" href="#journal"><span data-icon="edit"></span>每日记录</a>
+        <a class="portal-link" href="#cloud"><span data-icon="folder"></span>云文件</a>
+      </nav>
+    </div>
+  </div>
+  <figure class="left-inscription portal-inscription" tabindex="0" aria-label="经典诗词名句">
+    <blockquote class="inscription-verse"><p>天高地迥，觉宇宙之无穷；</p><p>兴尽悲来，识盈虚之有数。</p></blockquote>
+    <figcaption><cite>唐 · 王勃《滕王阁序》</cite></figcaption>
+  </figure>
+</main>
+<p id="entry-loading" class="entry-loading" role="status"><span class="entry-spinner" aria-hidden="true"></span><span class="sr-only">正在打开工作站</span></p>
+<div id="login-view" class="landscape-login scenic-surface" hidden>
+  <div class="scenic-depth" aria-hidden="true"><div class="scenic-picture"></div><div class="scenic-shade"></div><div class="scenic-air"></div></div>
+  <header class="landscape-header">
+    <a class="home-link" href="#home">返回首页</a>
+  </header>
+  <div class="landscape-stage">
+    <figure class="left-inscription" tabindex="0" aria-label="经典诗词名句">
+      <blockquote class="inscription-verse"><p>天高地迥，觉宇宙之无穷；</p><p>兴尽悲来，识盈虚之有数。</p></blockquote>
+      <figcaption><cite>唐 · 王勃《滕王阁序》</cite></figcaption>
+    </figure>
+  <section class="login-panel">
+    <form id="login-form" class="auth-form">
+      <div class="personal-avatar login-avatar" aria-hidden="true"></div>
+      <h2 id="signin-title" tabindex="-1">登录工作站</h2>
+      <p id="signin-destination" class="signin-destination">登录后进入工作台</p>
+      <label for="username">账号</label><input id="username" name="username" autocomplete="username" required maxlength="64">
+      <label for="password">密码</label>
+      <div class="password-wrap">
+        <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128">
+        <button id="show-password" type="button" class="icon-button" aria-label="显示密码"></button>
+      </div>
+      <p id="login-error" class="form-error" role="alert"></p>
+      <button class="button primary full" id="login-submit" type="submit">登录</button>
+      <div class="auth-foot"><span class="lock-icon"></span>个人空间，仅账号持有人可访问</div>
+    </form>
+  </section>
+  </div>
+</div>
+<div id="workspace" class="workspace" hidden>
+  <div class="workspace-environment" aria-hidden="true"><div class="workspace-scene-transition"></div></div>
+  <a class="skip-link" href="#main-content">跳到主要内容</a>
+  <aside class="work-sidebar" aria-label="工作站导航">
+    <div class="sidebar-top"><button class="work-brand" data-page="desk" aria-label="只想睡大觉 · 工作台"><span class="work-brand-mark" data-icon="mountain"></span><span>工作站</span></button>
+    <button class="icon-button sidebar-toggle" id="sidebar-toggle" aria-label="折叠侧边栏" aria-pressed="false" title="折叠侧边栏"><span data-icon="sidebar"></span></button></div>
+    <nav class="workspace-nav" aria-label="主导航">
+      <p>计划</p>
+      <button data-page="desk" aria-current="page"><span data-icon="grid"></span><span>工作台</span></button>
+      <button data-page="calendar"><span data-icon="calendar"></span><span>月历</span></button>
+      <button data-page="projects"><span data-icon="layers"></span><span>项目</span></button>
+      <p>记录与资料</p>
+      <button data-page="journal"><span data-icon="edit"></span><span>每日记录</span></button>
+      <button data-page="notes"><span data-icon="file-text"></span><span>笔记</span></button>
+      <button data-page="cloud"><span data-icon="folder"></span><span>云文件</span></button>
+      <button data-page="bookmarks"><span data-icon="bookmark"></span><span>网站收藏</span></button>
+    </nav>
+    <div class="sidebar-foot">
+      <a class="scenic-link" href="#home"><span data-icon="image"></span><span>风景首页</span></a>
+      <button class="work-profile" id="sidebar-settings" aria-label="只想睡大觉的设置"><span class="personal-avatar" aria-hidden="true"></span><span>只想睡大觉</span><span class="profile-settings" data-icon="settings"></span></button>
+    </div>
+  </aside>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <span id="work-context" class="work-context">工作台</span>
+      <div class="nav-actions">
+        <button class="button secondary work-search" id="top-search" aria-label="命令面板与全局搜索" title="命令面板与全局搜索"><span data-icon="search"></span><span>搜索或命令</span><kbd>Ctrl K</kbd></button>
+        <button class="icon-button" id="quick-create" aria-label="快速新建" title="快速新建"><span data-icon="plus"></span></button>
+        <button class="icon-button" id="work-theme" aria-label="切换明暗模式" title="切换明暗模式"><span data-icon="sun"></span></button>
+        <button class="icon-button" id="work-focus" aria-label="专注模式" aria-pressed="false" title="专注模式"><span data-icon="focus"></span></button>
+        <button class="icon-button" id="work-settings" title="设置" aria-label="设置"><span data-icon="settings"></span></button>
+      </div>
+    </div>
+  </header>
+  <main id="main-content" tabindex="-1" class="main-shell">
+    <section id="desk-view" aria-labelledby="desk-title">
+      <header class="page-hero desk-heading">
+        <div class="desk-heading-copy"><h1 id="desk-title" tabindex="-1">工作台</h1>
+          <p class="desk-heading-meta"><span id="desk-date"></span></p>
+        </div>
+        <div class="agenda-create">
+          <button class="button secondary layout-edit" id="edit-work-layout" aria-pressed="false"><span data-icon="sliders"></span><span id="layout-edit-label">编辑布局</span></button>
+          <button class="button primary" id="hero-add"><span data-icon="plus"></span>新建待办</button>
+          <button class="button primary" id="hero-add-more" aria-label="新建日程选项" aria-expanded="false"><span data-icon="down"></span></button>
+          <div id="hero-create-menu" class="work-popover" hidden><button class="text-button" id="hero-add-event"><span data-icon="calendar"></span>新建日程</button></div>
+        </div>
+      </header>
+      <p id="planner-warning" class="status-note" role="status" hidden></p>
+      <section class="bookmark-quickbar glass-controls" id="bookmark-quickbar" aria-labelledby="bookmark-quick-title" hidden>
+        <button type="button" class="text-button" id="bookmark-quick-title" data-page="bookmarks"><span data-icon="bookmark"></span>常用网站</button>
+        <div id="bookmark-quick-links" class="bookmark-quick-links"></div>
+      </section>
+      <div id="work-layout-empty" class="panel empty-state" hidden><button class="button secondary" id="adjust-work-layout"><span data-icon="settings"></span>显示工作台模块</button></div>
+      <div class="dash-grid">
+        <section class="panel todo-panel" data-module="today" aria-labelledby="todo-title">
+          <div class="panel-heading"><span class="module-icon agenda-icon" data-icon="checklist"></span><div><h2 id="todo-title">今日计划</h2><p id="task-summary"></p></div><button class="text-button" data-page="calendar"><span data-icon="calendar"></span>月历</button></div>
+          <div class="overview-lanes">
+            <div class="overview-lane"><h3>今天</h3><div id="today-tasks" class="task-list"><div class="work-skeleton" aria-label="正在读取待办"></div></div><button type="button" class="text-button overview-more" id="today-more" hidden>查看全部</button></div>
+            <div class="overview-lane" id="upcoming-details"><h3>接下来<span id="upcoming-count"></span></h3><div id="upcoming-items" class="task-list"></div><button type="button" class="text-button overview-more" id="upcoming-more" hidden>查看全部</button></div>
+          </div>
+          <form class="dashboard-capture" id="dashboard-capture">
+            <span data-icon="plus"></span><input type="text" name="title" aria-label="快速添加待办" placeholder="添加待办（支持：明天 15:00 组会 !）" maxlength="160" required autocomplete="off">
+            <button type="submit" class="icon-button" aria-label="添加待办" title="添加待办"><span data-icon="return"></span></button>
+          </form>
+          <div id="dashboard-capture-hint" class="capture-hint" hidden aria-live="polite"></div>
+        </section>
+        <section class="panel work-attention" data-module="attention" aria-labelledby="attention-title">
+          <div class="panel-heading"><span class="module-icon attention-icon" data-icon="flag"></span><h2 id="attention-title">待处理</h2><button type="button" class="text-button" id="attention-reschedule" hidden>全移至今天</button><span id="attention-count" class="attention-count"></span></div>
+          <div id="attention-items" class="task-list"><div class="work-skeleton" aria-label="正在读取提醒"></div></div>
+        </section>
+        <section class="panel" data-module="projects" aria-labelledby="active-projects-title">
+          <div class="panel-heading"><span class="module-icon project-icon" data-icon="layers"></span><h2 id="active-projects-title">进行中的项目</h2><button class="icon-button" data-page="projects" aria-label="打开项目" title="打开项目"><span data-icon="right"></span></button></div>
+          <div id="active-projects"><div class="work-skeleton" aria-label="正在读取项目"></div></div>
+        </section>
+        <section class="panel" data-module="summary" aria-labelledby="summary-title">
+          <div class="panel-heading"><span class="module-icon health-icon" data-icon="pulse"></span><h2 id="summary-title">今日小结</h2><button class="text-button" id="open-day-summary" hidden>查看</button></div>
+          <div id="work-summary"><div class="work-skeleton" aria-label="正在生成小结"></div></div>
+        </section>
+        <section class="panel weather-panel" data-module="weather" aria-labelledby="weather-title">
+          <div class="weather-head"><h2 id="weather-title">天气</h2><button type="button" id="choose-city" class="icon-button weather-button" aria-label="选择天气城市" title="选择天气城市"><span data-icon="locate"></span></button></div>
+          <div id="weather-content" class="weather-content" aria-live="polite"><p>选择常用城市，查看当地天气。</p></div>
+          <a class="weather-attribution" href="https://open-meteo.com/" target="_blank" rel="noreferrer" hidden>Open‑Meteo</a>
+        </section>
+        <section class="panel desk-journal-panel" data-module="journal" aria-labelledby="desk-journal-title">
+          <div class="panel-heading"><span class="module-icon journal-icon" data-icon="book"></span><div><h2 id="desk-journal-title">每日记录</h2><p id="desk-journal-status"></p></div></div>
+          <button type="button" class="button secondary" id="desk-journal-open"><span data-icon="edit"></span><span id="desk-journal-action">写今日记录</span></button>
+        </section>
+        <section class="panel notes-panel" data-module="quicknote" aria-labelledby="notes-title">
+          <div class="panel-heading"><span class="module-icon notes-icon" data-icon="edit"></span><div><h2 id="notes-title">速记</h2><p id="note-status" role="status"></p></div><div class="quicknote-head-actions"><button type="button" class="icon-button" id="expand-quick-note" aria-label="展开速记" title="展开大图写作"><span data-icon="maximize"></span></button><button type="button" class="icon-button" id="save-note" aria-label="保存速记" title="保存速记（Ctrl+S）" disabled><span data-icon="save"></span></button></div></div>
+          <label for="note-text" class="sr-only">速记正文</label><textarea id="note-text" maxlength="20000" placeholder="记下临时想法（支持 - 回车自动列表，Ctrl+S 立即保存）"></textarea>
+          <div class="notes-actions">
+            <span id="note-char-count" class="note-char-count"></span>
+            <button type="button" class="text-button" id="reload-note" hidden>载入服务器版本</button>
+            <div class="notes-action-group">
+              <button type="button" class="text-button" id="note-insert-time" title="插入当前时间"><span data-icon="clock"></span>时间</button>
+              <button type="button" class="text-button" id="note-to-todo" title="将选中文字或当前行转为今日待办"><span data-icon="checklist"></span>转待办</button>
+              <button type="button" class="text-button" id="note-copy-all" title="复制速记全文"><span data-icon="copy"></span>复制</button>
+              <button type="button" class="text-button" id="copy-quick-note" title="复制到一条新笔记"><span data-icon="file-text"></span>转笔记</button>
+              <button type="button" class="text-button destructive" id="note-clear" title="清空速记" hidden>清空</button>
+            </div>
+          </div>
+        </section>
+        <section class="panel recent-panel" data-module="recent" aria-labelledby="recent-title">
+          <div class="panel-heading"><span class="module-icon recent-icon" data-icon="clock"></span><h2 id="recent-title">最近与收藏</h2><button class="icon-button" data-page="cloud" aria-label="打开云文件" title="打开云文件"><span data-icon="right"></span></button></div>
+          <div id="recent-work"></div><div id="desk-files" class="desk-files"></div>
+        </section>
+      </div>
+    </section>
+
+    <section id="calendar-view" aria-labelledby="calendar-title" hidden>
+      <div class="page-hero">
+        <h1 id="calendar-title" tabindex="-1">月历</h1>
+        <button class="button primary" id="new-event"><span data-icon="plus"></span>新建日程</button>
+      </div>
+      <div class="calendar-layout"><div class="panel calendar-panel">
+        <div class="calendar-controls glass-controls">
+          <div class="calendar-toolbar">
+            <h2 id="calendar-month" aria-live="polite"></h2>
+            <div class="month-actions">
+              <button id="month-prev" class="icon-button" aria-label="上个月"><span data-icon="left"></span></button>
+              <button id="month-today" class="button secondary">今天</button>
+              <button id="month-next" class="icon-button" aria-label="下个月"><span data-icon="right"></span></button>
+            </div>
+          </div>
+          <div class="calendar-legend"><span class="legend-task">待办</span><span class="legend-event">日程</span><span class="legend-journal">已写每日记录</span></div>
+          <p id="calendar-status" class="status-note" role="status" hidden></p>
+          <div class="weekdays" aria-hidden="true"><span>周一</span><span>周二</span><span>周三</span><span>周四</span><span>周五</span><span>周六</span><span>周日</span></div>
+        </div>
+        <div id="month-grid" class="month-grid" aria-label="月历日期"></div>
+      </div>
+      <section class="panel day-panel" aria-labelledby="day-title">
+        <div class="panel-heading day-panel-heading"><div><h2 id="day-title"></h2><p id="day-summary"></p></div><div class="day-panel-actions"><button class="button secondary" id="day-journal"><span data-icon="edit"></span><span id="day-journal-label">写当天记录</span></button></div></div>
+        <div id="day-items" class="task-list"></div>
+        <form class="dashboard-capture day-capture" id="day-capture">
+          <span data-icon="plus"></span><input type="text" name="title" aria-label="为当天添加待办" placeholder="为当天添加待办（支持 14:30 / !）" maxlength="160" required autocomplete="off">
+          <button type="submit" class="icon-button" aria-label="添加当天待办" title="添加当天待办"><span data-icon="return"></span></button>
+        </form>
+      </section>
+      </div>
+    </section>
+
+    <section id="journal-view" aria-label="每日记录" hidden></section>
+    <section id="projects-view" aria-labelledby="projects-title" hidden>
+      <header class="page-hero"><h1 id="projects-title" tabindex="-1">项目</h1><div class="hero-actions"><div class="view-toggle" role="group" aria-label="项目视图"><button type="button" class="icon-button" id="project-list-view" aria-label="项目列表"><span data-icon="list"></span></button><button type="button" class="icon-button" id="project-grid-view" aria-label="项目卡片"><span data-icon="grid"></span></button></div><button class="button primary" id="add-project"><span data-icon="plus"></span>新建项目</button></div></header>
+      <div class="panel work-library" id="project-list"></div>
+    </section>
+    <section id="notes-view" aria-labelledby="notes-page-title" hidden>
+      <h1 id="notes-page-title" class="sr-only" tabindex="-1">笔记</h1>
+      <div class="note-workspace" id="note-workspace" data-stage="collections">
+        <aside class="note-collections" aria-label="笔记导航">
+          <button class="button primary" id="add-note"><span data-icon="plus"></span>新建笔记</button>
+          <nav id="note-categories" aria-label="笔记分类"></nav>
+        </aside>
+        <section class="note-index" aria-labelledby="note-scope-title">
+          <header class="note-list-header">
+            <button class="icon-button note-back" id="note-collections-back" type="button" aria-label="返回分类"><span data-icon="left"></span></button>
+            <h2 id="note-scope-title" tabindex="-1">最近</h2>
+            <select id="note-sort" aria-label="笔记排序" title="笔记排序">
+              <option value="updated">最近修改</option><option value="title">标题</option>
+            </select>
+          </header>
+          <label class="search-box note-search"><span data-icon="search"></span><input id="local-note-query" type="search" aria-label="搜索标题和正文" placeholder="搜索笔记" maxlength="100"></label>
+          <div class="work-library" id="note-list" aria-label="笔记清单"></div>
+        </section>
+        <article class="note-reading" id="note-reading" aria-label="写作区"></article>
+      </div>
+    </section>
+
+    <section id="cloud-view" aria-labelledby="cloud-title" hidden>
+      <div class="page-hero">
+        <h1 id="cloud-title" tabindex="-1">云文件</h1>
+        <div class="hero-actions"><button class="button secondary" data-action="new-folder"><span data-icon="folder-plus"></span>新建文件夹</button><button class="button primary" data-action="upload"><span data-icon="upload"></span>上传文件</button></div>
+      </div>
+      <div class="cloud-layout">
+        <aside class="cloud-sidebar panel glass-controls" aria-label="文件分类">
+          <nav id="main-nav" aria-label="文件导航">
+            <button class="nav-item active" data-scope="all"><span data-icon="grid"></span>全部文件<span id="total-count" class="nav-count">0</span></button>
+            <button class="nav-item" data-scope="recent"><span data-icon="clock"></span>最近打开</button>
+            <button class="nav-item" data-scope="starred"><span data-icon="star"></span>星标文件</button>
+            <button class="nav-item" data-scope="trash"><span data-icon="trash"></span>回收站<span id="trash-count" class="nav-count"></span></button>
+          </nav>
+          <details class="cloud-folders" open><summary>文件夹</summary><nav id="folder-nav" class="folder-nav" aria-label="文件夹"></nav>
+          <div class="storage-card"><div class="storage-title"><span data-icon="hard-drive"></span>存储空间<span id="storage-percent">0%</span></div><progress id="storage-meter" max="100" value="0" aria-label="存储空间已用比例"></progress><p id="storage-label">正在读取存储空间</p></div></details>
+        </aside>
+        <section class="files-section" aria-labelledby="section-title">
+          <div class="files-toolbar glass-controls">
+            <div class="section-head"><div><h2 id="section-title">全部文件</h2><span id="result-count">0 个文件</span></div>
+              <select id="cloud-category" aria-label="文件分类"><option value="all">全部文件</option><option value="recent">最近打开</option><option value="starred">星标文件</option><option value="trash">回收站</option><option value="folder" hidden>当前文件夹</option></select>
+              <label class="search-box"><span data-icon="search"></span><input type="search" id="search" placeholder="搜索文件名…" aria-label="搜索文件"></label>
+            </div>
+            <div class="filterbar"><div class="filter-tabs" id="filters"><button class="selected" data-filter="all">全部</button><button data-filter="slides">演示</button><button data-filter="docs">文档</button><button data-filter="pdf">PDF</button><button data-filter="images">图片</button><button data-filter="sheets">表格</button></div>
+              <div class="view-tools"><span class="quick-look-hint"><kbd>空格</kbd> 快速预览</span><select id="sort" aria-label="排序"><option value="modified">最近更新</option><option value="name">名称排序</option><option value="size">文件大小</option></select><div class="view-toggle"><button id="grid-view" class="icon-button selected" aria-label="网格视图"><span data-icon="grid"></span></button><button id="list-view" class="icon-button" aria-label="列表视图"><span data-icon="list"></span></button></div></div>
+            </div>
+            <div id="breadcrumbs" class="breadcrumbs" hidden></div>
+          </div>
+          <div class="files-body">
+            <div id="subfolders" class="subfolders"></div><div id="file-list" class="file-grid"></div>
+            <div id="empty-state" class="empty-state panel" hidden><span class="section-icon blue" data-icon="folder"></span><h3 id="empty-title">这里还没有文件</h3><p id="empty-description">上传 PPT、Word 或其他文件。</p><button class="button primary" id="empty-upload" data-action="upload"><span data-icon="plus"></span>上传文件</button></div>
+            <div id="load-error" class="empty-state panel" hidden><p>暂时无法读取文件，请检查连接后重试。</p><button class="button secondary" id="reload">重新加载</button></div>
+          </div>
+        </section>
+      </div>
+    </section>
+    <section id="bookmarks-view" aria-labelledby="bookmarks-title" hidden>
+      <header class="page-hero bookmark-heading">
+        <h1 id="bookmarks-title" tabindex="-1">网站收藏</h1>
+        <div class="hero-actions">
+          <button type="button" id="bookmark-batch-toggle" class="button secondary" aria-pressed="false"><span data-icon="check-square"></span><span>批量整理</span></button>
+          <a id="export-bookmarks" class="button secondary" href="/api/bookmarks/export" download><span data-icon="download"></span>导出书签</a>
+          <button type="button" id="import-bookmarks" class="button secondary"><span data-icon="upload"></span>导入书签</button>
+          <button type="button" id="add-bookmark" class="button primary"><span data-icon="plus"></span>添加链接</button>
+        </div>
+      </header>
+      <nav class="bookmark-direct glass-controls" aria-label="高频直达" id="bookmark-direct" hidden></nav>
+      <div class="bookmark-library">
+        <aside class="bookmark-rail panel glass-controls" aria-label="收藏夹">
+          <div class="bookmark-rail-head"><h2>收藏夹</h2><button type="button" id="add-bookmark-folder" class="icon-button" aria-label="新建收藏夹" title="新建收藏夹"><span data-icon="plus"></span></button></div>
+          <nav id="bookmark-folders" aria-label="收藏夹列表"></nav>
+        </aside>
+        <section class="bookmark-results" aria-labelledby="bookmark-scope-name">
+          <header class="bookmark-results-header glass-controls">
+            <div><h2 id="bookmark-scope-name">全部网站</h2><span id="bookmark-result-count"></span><button type="button" id="bookmark-folder-settings" class="icon-button" aria-label="收藏夹设置" hidden><span data-icon="more"></span></button></div>
+            <div class="bookmark-tools">
+              <select id="bookmark-sort" aria-label="排序方式" title="排序方式">
+                <option value="recent">最近添加</option>
+                <option value="visits">最常访问</option>
+                <option value="title">名称排序</option>
+                <option value="domain">按域名</option>
+              </select>
+              <label class="search-box"><span data-icon="search"></span><input id="bookmark-query" type="search" placeholder="搜索名称、网址或备注…" aria-label="搜索网站收藏名称、网址或备注" maxlength="160"></label>
+            </div>
+          </header>
+          <form class="bookmark-quick-add" id="bookmark-quick-add">
+            <span class="bookmark-quick-add-icon" data-icon="link"></span>
+            <input type="text" name="url" class="bookmark-quick-url" placeholder="粘贴网址回车快速收藏（如 github.com/…），支持直接 Ctrl+V" aria-label="快速输入网址" maxlength="2048" autocomplete="off">
+            <input type="text" name="title" class="bookmark-quick-title" placeholder="名称（选填）" aria-label="网站名称（选填）" maxlength="120" autocomplete="off">
+            <button type="submit" class="button secondary bookmark-quick-submit"><span data-icon="plus"></span>收藏</button>
+          </form>
+          <div class="bookmark-batch-bar" id="bookmark-batch-bar" hidden>
+            <span id="bookmark-batch-count">已选 0 个网站</span>
+            <div class="bookmark-batch-actions">
+              <button type="button" class="button secondary" id="bookmark-batch-all">全选当前</button>
+              <button type="button" class="button secondary" id="bookmark-batch-move" disabled><span data-icon="folder"></span>移动到</button>
+              <button type="button" class="button secondary destructive" id="bookmark-batch-delete" disabled><span data-icon="trash"></span>删除</button>
+              <button type="button" class="button primary" id="bookmark-batch-done">完成</button>
+            </div>
+          </div>
+          <div id="bookmark-results-list"></div>
+        </section>
+      </div>
+      <input type="file" id="bookmark-import-file" accept=".html,.htm,text/html" hidden>
+    </section>
+  </main>
+  <nav class="mobile-work-nav" aria-label="快捷导航">
+    <button data-page="desk" aria-current="page"><span data-icon="grid"></span>工作台</button>
+    <button data-page="calendar"><span data-icon="calendar"></span>月历</button>
+    <button data-page="journal"><span data-icon="edit"></span>每日记录</button>
+    <button id="mobile-nav" aria-label="更多页面" aria-expanded="false"><span data-icon="more"></span><span>更多</span></button>
+  </nav>
+</div>
+<input type="file" id="file-input" multiple hidden>
+<input type="file" id="version-input" hidden>
+<div id="drop-overlay" class="drop-overlay" hidden><span data-icon="upload"></span><h2>松开以上传文件</h2><p>文件将保存到当前文件夹</p></div>
+<section id="upload-tray" class="upload-tray" hidden aria-live="polite"><div class="tray-head"><strong id="upload-title">正在上传</strong><button class="icon-button" id="close-upload" aria-label="收起上传进度"><span data-icon="x"></span></button></div><div id="upload-items"></div></section>
+<dialog id="preview-dialog" class="preview-dialog" aria-labelledby="preview-name"><header class="glass-controls"><div><span id="preview-icon"></span><div><h2 id="preview-name"></h2><p id="preview-meta"></p></div></div><div class="preview-actions"><button id="preview-versions" class="button secondary">版本</button><a id="preview-download" class="button primary"><span data-icon="download"></span>下载原文件</a><button class="icon-button" id="close-preview" aria-label="关闭预览"><span data-icon="x"></span></button></div></header><div id="preview-content" class="preview-content"></div><footer class="glass-controls">编辑请下载原文件，在本机保存后可上传为新版本。</footer></dialog>
+<dialog id="form-dialog" class="form-dialog" aria-labelledby="dialog-title" aria-describedby="dialog-error"><form id="dialog-form"><div class="dialog-heading"><h2 id="dialog-title"></h2><div id="dialog-tools"></div><button type="button" id="close-form" class="icon-button" aria-label="关闭对话框"><span data-icon="x"></span></button></div><div class="dialog-body"><p id="dialog-description"></p><div id="dialog-fields"></div><p id="dialog-error" class="form-error" role="alert"></p></div><div class="dialog-actions"><button type="button" id="cancel-form" class="button secondary">取消</button><button type="submit" id="dialog-submit" class="button primary">确定</button></div></form></dialog>
+<dialog id="city-dialog" class="form-dialog" aria-labelledby="city-heading">
+  <div class="dialog-heading"><h2 id="city-heading">选择天气城市</h2><button class="icon-button" id="close-city" aria-label="关闭天气设置"><span data-icon="x"></span></button></div>
+  <form id="city-search-form"><label for="city-search">城市名称</label><div class="quick-task"><input id="city-search" placeholder="例如成都或 Chengdu" required minlength="2" maxlength="60"><button class="button secondary">搜索</button></div></form>
+  <p id="city-status" role="status">选择常用城市，或搜索其他城市。</p><div id="city-results" class="city-results"></div>
+</dialog>
+<dialog id="version-dialog" class="form-dialog version-dialog" aria-labelledby="versions-title">
+  <div class="dialog-heading"><button class="icon-button" id="back-to-preview" aria-label="返回预览" title="返回预览" hidden><span data-icon="left"></span></button><h2 id="versions-title">版本历史</h2><button class="icon-button" id="close-versions" aria-label="关闭版本历史"><span data-icon="x"></span></button></div>
+  <p id="versions-file"></p><div id="versions-list" class="version-list"></div>
+  <div class="dialog-actions"><button class="button primary" id="upload-version"><span data-icon="upload"></span>上传新版本</button></div>
+</dialog>
+<div id="toast" class="toast" hidden role="status"></div>
+<dialog id="work-search-dialog" class="work-search-dialog" aria-label="命令面板与全局搜索">
+  <div class="work-search-input"><span data-icon="search"></span><input id="work-query" type="search" aria-label="搜索内容或输入命令" placeholder="搜索任务、笔记、文件、书签，或输入命令…" maxlength="100" autocomplete="off"><button class="icon-button" id="close-work-search" aria-label="关闭命令面板"><span data-icon="x"></span></button></div>
+  <div id="work-results" aria-label="命令与搜索结果" aria-live="polite"></div>
+  <div class="cmd-palette-footer" aria-hidden="true">
+    <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
+    <span><kbd>Enter</kbd> 执行</span>
+    <span><kbd>Esc</kbd> 关闭</span>
+  </div>
+</dialog>
+<dialog id="work-quick-dialog" class="form-dialog work-quick-dialog" aria-labelledby="quick-heading">
+  <div class="dialog-heading"><h2 id="quick-heading">新建</h2><button class="icon-button" id="close-work-quick" aria-label="关闭"><span data-icon="x"></span></button></div>
+  <div id="work-create-options" class="work-options"></div>
+</dialog>
+<dialog id="note-actions-dialog" class="form-dialog work-quick-dialog" aria-labelledby="note-actions-title">
+  <div class="dialog-heading"><h2 id="note-actions-title">笔记操作</h2><button class="icon-button" id="close-note-actions" aria-label="关闭笔记操作"><span data-icon="x"></span></button></div>
+  <div id="note-actions-list"></div>
+</dialog>
+<dialog id="work-more-dialog" class="form-dialog work-more-dialog" aria-labelledby="work-more-title">
+  <div class="dialog-heading"><h2 id="work-more-title">更多</h2><button class="icon-button" id="close-work-more" aria-label="关闭更多"><span data-icon="x"></span></button></div>
+  <nav class="more-work-nav" aria-label="其他页面">
+    <button class="text-button" data-page="projects"><span data-icon="layers"></span>项目</button>
+    <button class="text-button" data-page="notes"><span data-icon="file-text"></span>笔记</button>
+    <button class="text-button" data-page="cloud"><span data-icon="folder"></span>云文件</button>
+    <button class="text-button" data-page="bookmarks"><span data-icon="bookmark"></span>网站收藏</button>
+    <a class="text-button" href="#home"><span data-icon="image"></span>风景</a>
+  </nav>
+</dialog>
+<dialog id="day-summary-dialog" class="form-dialog" aria-labelledby="day-summary-heading">
+  <div class="dialog-heading"><h2 id="day-summary-heading">今日小结</h2><button class="icon-button" id="close-day-summary" aria-label="关闭小结"><span data-icon="x"></span></button></div>
+  <div id="day-summary-detail"></div>
+</dialog>
+<dialog id="quick-note-dialog" class="form-dialog quick-note-dialog" aria-labelledby="quick-note-dialog-title">
+  <div class="dialog-heading">
+    <div><h2 id="quick-note-dialog-title">速记</h2><p id="quick-note-dialog-status" class="status-note"></p></div>
+    <button type="button" class="icon-button" id="close-quick-note-dialog" aria-label="关闭速记弹窗"><span data-icon="x"></span></button>
+  </div>
+  <textarea id="quick-note-dialog-text" maxlength="20000" placeholder="专注记录临时想法、会议要点或草稿…"></textarea>
+  <div class="quick-note-dialog-foot">
+    <span id="quick-note-dialog-count" class="note-char-count"></span>
+    <div class="notes-action-group">
+      <button type="button" class="button secondary" id="dialog-note-time"><span data-icon="clock"></span>插时间</button>
+      <button type="button" class="button secondary" id="dialog-note-todo"><span data-icon="checklist"></span>当前行转待办</button>
+      <button type="button" class="button secondary" id="dialog-note-copy"><span data-icon="copy"></span>复制</button>
+      <button type="button" class="button primary" id="dialog-note-to-notes"><span data-icon="file-text"></span>转为正式笔记</button>
+    </div>
+  </div>
+</dialog>
+<dialog id="work-settings-dialog" class="form-dialog work-settings-dialog" aria-labelledby="settings-heading">
+  <div class="dialog-heading"><h2 id="settings-heading">设置</h2><button class="icon-button" id="close-work-settings" aria-label="关闭"><span data-icon="x"></span></button></div>
+  <div class="settings-ui">
+  <div class="settings-tabs" role="group" aria-label="设置分类"><button class="text-button" data-settings-tab="appearance" aria-pressed="true">外观</button><button class="text-button" data-settings-tab="layout" aria-pressed="false">工作台</button><button class="text-button" data-settings-tab="data" aria-pressed="false">数据与账号</button></div>
+  <div class="settings-grid" data-settings-panel="appearance"><div class="setting-group" data-settings-group="appearance"><h3>外观</h3>
+  <div class="appearance-preview" aria-hidden="true"><i></i><span><b></b><b></b><em></em></span></div>
+  <span class="setting-section-label">明暗模式</span>
+  <div class="segmented-control" role="group" aria-label="明暗模式">
+    <button type="button" data-theme-choice="auto" aria-pressed="false">日出日落</button>
+    <button type="button" data-theme-choice="light" aria-pressed="false">浅色</button>
+    <button type="button" data-theme-choice="dark" aria-pressed="false">深色</button>
+  </div>
+  <div class="solar-status-card" id="solar-theme-card" aria-live="polite">
+    <span class="solar-status-badge" id="solar-theme-icon" data-icon="sun"></span>
+    <div class="solar-status-copy">
+      <strong id="solar-theme-title">明暗模式随日出日落自动切换</strong>
+      <small id="solar-theme-detail">正在计算日出与日落时间…</small>
+    </div>
+  </div>
+  <div class="wallpaper-auto-note" id="wallpaper-auto-note"><span data-icon="image"></span><span>风景壁纸每日自动随机轮换，无需手动选择</span></div>
+  <span class="setting-section-label">主题配色</span>
+  <div class="palette-swatches" role="group" aria-label="主题配色">
+    <button type="button" class="palette-swatch" data-palette-choice="silver" aria-pressed="false"><span class="swatch-dot"></span><span>银白 · 苹果蓝</span></button>
+    <button type="button" class="palette-swatch" data-palette-choice="forest" aria-pressed="false"><span class="swatch-dot"></span><span>森林绿意</span></button>
+    <button type="button" class="palette-swatch" data-palette-choice="midnight" aria-pressed="false"><span class="swatch-dot"></span><span>午夜深蓝</span></button>
+    <button type="button" class="palette-swatch" data-palette-choice="coast" aria-pressed="false"><span class="swatch-dot"></span><span>海岸暖阳</span></button>
+  </div>
+  <span class="setting-section-label">背景融合风格</span>
+  <div class="segmented-control" role="group" aria-label="背景融合风格">
+    <button type="button" data-background-choice="scenic" aria-pressed="false">柔和风景</button>
+    <button type="button" data-background-choice="immersive" aria-pressed="false">沉浸通透</button>
+    <button type="button" data-background-choice="classic" aria-pressed="false">极简纯色</button>
+  </div>
+  <span class="setting-section-label">列表间距</span>
+  <div class="segmented-control" role="group" aria-label="列表间距">
+    <button type="button" data-density-choice="standard" aria-pressed="false">标准</button>
+    <button type="button" data-density-choice="compact" aria-pressed="false">紧凑</button>
+  </div>
+  <label class="apple-switch-row" for="work-opaque"><span>减少毛玻璃透明度</span><input id="work-opaque" class="apple-switch" type="checkbox"></label></div>
+  <div class="setting-group" data-settings-group="layout"><h3>工作台布局</h3><div id="work-module-settings"></div><button id="reset-work-layout" class="text-button">恢复默认布局</button></div>
+  <div class="setting-group" data-settings-group="data"><h3>数据与账号</h3><div class="work-options">
+    <a class="button secondary" href="/api/workspace/export" download><span data-icon="download"></span>导出工作记录</a>
+    <button class="button secondary" id="import-work"><span data-icon="upload"></span>导入工作记录</button>
+    <a class="button secondary" href="/api/backup" download><span data-icon="hard-drive"></span>下载完整备份</a>
+    <button class="button secondary" data-action="account"><span data-icon="lock"></span>账号与安全</button>
+  </div></div></div></div>
+</dialog>
+<input type="file" id="work-import-input" accept=".json,application/json" hidden>
+<dialog id="project-bookmarks-dialog" class="form-dialog" aria-labelledby="project-bookmarks-title">
+  <div class="dialog-heading"><h2 id="project-bookmarks-title">项目网站</h2><button type="button" id="close-project-bookmarks" class="icon-button" aria-label="关闭项目网站"><span data-icon="x"></span></button></div>
+  <p id="project-bookmarks-name" class="status-note"></p>
+  <label class="search-box"><span data-icon="search"></span><input id="project-bookmark-query" type="search" placeholder="筛选可关联的网站" aria-label="筛选项目网站" maxlength="160"></label>
+  <div id="project-bookmark-list"></div>
+</dialog>
+</body>
+</html>
