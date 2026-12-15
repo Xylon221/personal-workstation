@@ -475,3 +475,46 @@ def import_links():
                        (uuid.uuid4().hex, title or urlsplit(url).hostname, url, folder_id, time.time()))
             added += 1
     return jsonify(added=added, skipped=skipped)
+
+
+def import_library(db, groups, valid_id):
+    """Preserve existing bookmarks, remap identical URLs and folder names."""
+    added = 0
+    folders, links = {}, {}
+    for row in groups['bookmark_folders']:
+        key, name = valid_id(row.get('id')), label(row.get('name'), 100)
+        same = db.execute('SELECT id FROM bookmark_folders WHERE name=?', (name,)).fetchone()
+        if same:
+            folders[key] = same[0]
+        else:
+            target = uuid.uuid4().hex if db.execute('SELECT 1 FROM bookmark_folders WHERE id=?', (key,)).fetchone() else key
+            db.execute('INSERT INTO bookmark_folders VALUES (?,?)', (target, name))
+            folders[key] = target
+            added += 1
+    for row in groups['bookmarks']:
+        key = valid_id(row.get('id'))
+        folder = folders.get(valid_id(row['folder'])) if row.get('folder') else None
+        title, url, _, _, note, updated = bookmark_values(db, {**row, 'folder': folder})
+        same = db.execute('SELECT id,removed FROM bookmarks WHERE url=?', (url,)).fetchone()
+        if same:
+            if same['removed'] is None:
+                links[key] = same['id']
+            continue
+        if db.execute('SELECT 1 FROM bookmarks WHERE id=?', (key,)).fetchone():
+            continue
+        position = append_position(db) if row.get('position') is not None else None
+        visits, opened = row.get('visits', 0), row.get('last_opened')
+        if type(visits) is not int or not 0 <= visits < 2**63 or (opened is not None and type(opened) not in (int,float)):
+            abort(400, '网站访问记录格式错误')
+        db.execute('''INSERT INTO bookmarks(id,title,url,folder,position,note,visits,last_opened,updated)
+                      VALUES(?,?,?,?,?,?,?,?,?)''', (key,title,url,folder,position,note,visits,opened,updated))
+        links[key] = key
+        added += 1
+    for row in groups['bookmark_projects']:
+        project = valid_id(row.get('project'))
+        link = links.get(valid_id(row.get('bookmark')))
+        if link:
+            added += db.execute("""INSERT OR IGNORE INTO bookmark_projects(project,bookmark)
+                SELECT id,? FROM workspace_entries WHERE id=? AND kind='project' AND removed IS NULL""",
+                (link,project)).rowcount
+    return added

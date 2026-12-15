@@ -902,7 +902,7 @@ $("#work-import-input").addEventListener("change",event=>{
     try { data = JSON.parse(await file.text()); }
     catch { throw new Error("请选择工作站导出的 JSON 文件"); }
     const result = await api("/workspace/import",{method:"POST",body:data});
-    await Promise.all([refreshPlanner(),reloadWorkEntries()]);
+    await Promise.all([refreshPlanner(),reloadWorkEntries(),reloadBookmarks()]);
     if (activePage==="journal") openJournal(journalViewDate());
     toast("导入 " + result.added + " 条 · 跳过 " + result.skipped + " 条");
   },"导入");

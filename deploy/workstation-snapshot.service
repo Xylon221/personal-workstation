@@ -1,0 +1,16 @@
+[Unit]
+Description=Personal workstation daily snapshots and weekly file archives
+[Service]
+Type=oneshot
+User=workstation
+Group=www-data
+Environment=PYTHONPATH=/opt/personal-workstation
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 /usr/local/lib/workstation-snapshot.py
+UMask=0077
+PrivateNetwork=true
+ProtectSystem=strict
+ProtectHome=true
+NoNewPrivileges=true
+ReadWritePaths=/var/lib/personal-workstation /var/backups/personal-workstation
+Nice=10

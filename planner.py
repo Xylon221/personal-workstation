@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 from flask import Blueprint, abort, current_app, jsonify, request
 
 import planner_journal
+import bookmarks
 
 
 planner = Blueprint('planner', __name__, url_prefix='/api')
@@ -476,7 +477,7 @@ def read_agenda(item_id):
 def export_workspace():
     with database() as db:
         db.execute('BEGIN')
-        data = {'format': 'personal-workstation', 'version': 1}
+        data = {'format': 'personal-workstation', 'version': 2}
         data['agenda'] = [dict(row) for row in db.execute('SELECT * FROM agenda WHERE removed IS NULL')]
         data['entries'] = [dict(row) for row in db.execute('SELECT * FROM workspace_entries WHERE removed IS NULL')]
         data['note_folders'] = [dict(row) for row in db.execute('SELECT * FROM note_folders')]
@@ -485,6 +486,12 @@ def export_workspace():
             for row in db.execute('SELECT day,content FROM planner_journal ORDER BY day')
         ]
         data['weather'] = [dict(row) for row in db.execute('SELECT * FROM planner_journal_weather ORDER BY day')]
+        data['bookmark_folders'] = [dict(r) for r in db.execute('SELECT * FROM bookmark_folders')]
+        data['bookmarks'] = [dict(r) for r in db.execute(
+            'SELECT * FROM bookmarks WHERE removed IS NULL ORDER BY position IS NULL,position,updated DESC')]
+        data['bookmark_projects'] = [dict(r) for r in db.execute("""
+            SELECT bp.* FROM bookmark_projects bp JOIN bookmarks b ON bp.bookmark=b.id
+            JOIN workspace_entries p ON bp.project=p.id WHERE b.removed IS NULL AND p.removed IS NULL""")]
         data['quick_note'] = preference(db, 'note')['content']
     response = jsonify(data)
     response.headers['Content-Disposition'] = f'attachment; filename="workstation-{workspace_today()}.json"'
@@ -502,9 +509,10 @@ def import_workspace():
     if request.content_length is None or request.content_length > 16 * 1024**2:
         return jsonify(error='导入文件最多 16 MB'), 413
     data = body()
-    if data.get('format') != 'personal-workstation' or data.get('version') != 1:
+    if data.get('format') != 'personal-workstation' or data.get('version') not in (1, 2):
         abort(400, '请选择工作站导出的 JSON 文件')
-    groups = {key: data.get(key, []) for key in ('agenda', 'entries', 'journal', 'weather', 'note_folders')}
+    groups = {key: data.get(key, []) for key in ('agenda', 'entries', 'journal', 'weather', 'note_folders',
+        'bookmark_folders', 'bookmarks', 'bookmark_projects')}
     for rows in groups.values():
         if not isinstance(rows, list) or len(rows) > 10000 or not all(isinstance(row, dict) for row in rows):
             abort(400, '导入文件中有无效或过多的记录')
@@ -559,6 +567,7 @@ def import_workspace():
                 except ValueError as error:
                     abort(400, str(error))
                 added += 1
+        added += bookmarks.import_library(db, groups, import_id)
         skipped = sum(map(len, groups.values())) - added
         if note:
             imported_note = db.execute(
