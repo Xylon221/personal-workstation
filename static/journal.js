@@ -40,6 +40,7 @@ journalHost.setAttribute("aria-labelledby", "journal-title");
 journalHost.innerHTML = `
   <header class="journal-hero glass-controls">
     <h1 id="journal-title" tabindex="-1">每日记录</h1>
+    <button type="button" class="text-button" id="journal-review" aria-expanded="false" aria-controls="journal-timeline">月度回顾</button>
     <div class="journal-navigation">
       <label class="sr-only" for="journal-day">查看哪一天的记录</label>
       <input type="date" id="journal-day" required min="0001-01-01" max="9999-12-31">
@@ -48,6 +49,16 @@ journalHost.innerHTML = `
       <button type="button" class="icon-button" id="journal-next" aria-label="后一天"><span data-icon="right"></span></button>
     </div>
   </header>
+  <section id="journal-timeline" aria-label="月度回顾" hidden>
+    <div id="review-bar" class="glass-controls">
+      <button class="icon-button" id="review-prev" aria-label="上个月"><span data-icon="left"></span></button>
+      <h2 id="review-month"></h2>
+      <button class="icon-button" id="review-next" aria-label="下个月"><span data-icon="right"></span></button>
+      <button class="text-button" id="review-now">本月</button>
+    </div>
+    <div id="review-summary" aria-live="polite"></div>
+    <div id="review-days"></div>
+  </section>
   <div class="journal-paper">
     <div class="journal-paper-header">
       <div class="journal-date-heading">
@@ -339,6 +350,7 @@ async function journalLoad(entry) {
 }
 
 function openJournal(day=todayKey()) {
+  setReviewMode(false);
   if (!journalValidDay(day)) day = todayKey();
   loadJournalEditor();
   let entry = journalRecords.get(day);
@@ -358,6 +370,9 @@ function openJournal(day=todayKey()) {
 }
 
 function resetJournal() {
+  setReviewMode(false);
+  $("#review-days").replaceChildren();
+  $("#review-summary").replaceChildren();
   for (const entry of journalRecords.values()) clearTimeout(entry.saveTimer);
   journalRecords.clear();
   journalCurrentDay = null;
@@ -470,4 +485,61 @@ window.addEventListener("beforeunload", event => {
     event.preventDefault();
     event.returnValue = "";
   }
+});
+
+const reviewPane = $("#journal-timeline");
+let reviewMonth, reviewRequest = 0;
+function setReviewMode(show) {
+  if (reviewPane.hidden === !show) return;
+  ++reviewRequest;
+  reviewPane.hidden = !show;
+  $(".journal-paper",journalHost).hidden = $(".journal-navigation",journalHost).hidden = show;
+  $("#journal-review").textContent = show ? "返回记录" : "月度回顾";
+  $("#journal-review").setAttribute("aria-expanded",String(show));
+  journalHost.scrollTop = 0;
+  if (!journalHost.hidden) window.scrollTo(0,0);
+}
+
+function reviewCard(record) {
+  const card = el("button","review-card");
+  const head = el("span","review-date",dashboardDate.format(dayAsDate(record.day)));
+  const weather = record.code == null ? record.weather : condition(record.code)+" · "+degrees(record.degrees)+"C";
+  if (weather) head.append(el("small",null,weather));
+  card.append(head,el("span","review-excerpt",record.excerpt || "查看记录"));
+  const badges = [record.exercise && "已运动",record.done && "目标达成"].filter(Boolean);
+  if (badges.length) card.append(el("small","review-check",badges.join(" · ")));
+  card.onclick = ()=>openJournal(record.day);
+  return card;
+}
+async function loadReview(day) {
+  reviewMonth = monthOf(day);
+  const seq = ++reviewRequest;
+  const list = $("#review-days"), summary = $("#review-summary");
+  $("#review-month").textContent = monthFormat.format(dayAsDate(reviewMonth));
+  summary.replaceChildren();
+  list.replaceChildren(emptyLine("正在读取…"));
+  try {
+    const {days,tasks} = await api("/journal/review?month="+reviewMonth.slice(0,7));
+    if (seq !== reviewRequest) return;
+    for (const [label,count] of [["记录天数",days.length],["运动天数",days.filter(d=>d.exercise).length],["完成待办",tasks]]) {
+      const item = el("div",null,label);
+      item.prepend(el("strong",null,String(count)));
+      summary.append(item);
+    }
+    list.replaceChildren(...(days.length ? days.map(reviewCard) : [emptyLine("这个月还没有记录")]));
+  } catch (error) {
+    if (seq === reviewRequest) list.replaceChildren(emptyLine(error.message));
+  }
+}
+$("#journal-review").onclick = ()=>{
+  if (!reviewPane.hidden) return setReviewMode(false);
+  setReviewMode(true);
+  void saveJournalEntry(journalEntry());
+  void loadReview(journalCurrentDay || todayKey());
+};
+$("#review-now").onclick = ()=>loadReview(todayKey());
+$("#review-prev").onclick = ()=>{ if (reviewMonth>"0001-01-01") void loadReview(nextDay(reviewMonth,-1)); };
+$("#review-next").onclick = ()=>{ if (reviewMonth<"9999-12-01") void loadReview(nextDay(reviewMonth,31)); };
+document.addEventListener("journal:saved",event=>{
+  if (!reviewPane.hidden && reviewMonth === monthOf(event.detail.day)) void loadReview(reviewMonth);
 });

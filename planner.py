@@ -177,6 +177,31 @@ def journal_dates():
         return jsonify(result)
 
 
+@planner.get('/journal/review')
+def journal_review():
+    month = request.args.get('month', workspace_today()[:7])
+    start = day_value(month + '-01')
+    end = month + '-31'
+    days = []
+    with database() as db:
+        rows = db.execute("""SELECT j.day,j.content,w.code,w.degrees
+            FROM planner_journal j LEFT JOIN planner_journal_weather w ON w.day=j.day
+            WHERE j.day BETWEEN ? AND ? ORDER BY j.day DESC""", (start, end))
+        for row in rows:
+            record = json.loads(row['content'])
+            excerpt = next((record[k].strip() for k in
+                            ('body', 'events', 'reflection', 'goals', 'notes', 'exercise', 'mood')
+                            if record.get(k, '').strip()), '')
+            done = record.get('goal_status') == 'done'
+            if not excerpt and not done and not record.get('body_rich'):
+                continue
+            days.append(dict(day=row['day'], excerpt=excerpt[:220], exercise=bool(record.get('exercise', '').strip()),
+                             done=done, code=row['code'], degrees=row['degrees'], weather=record.get('weather', '')))
+        tasks = db.execute("""SELECT COUNT(*) FROM agenda WHERE kind='task' AND removed IS NULL
+            AND completed=1 AND completed_day BETWEEN ? AND ?""", (start, end)).fetchone()[0]
+    return jsonify(days=days, tasks=tasks)
+
+
 @planner.get('/journal/<day>')
 def journal_day(day):
     day = day_value(day)
