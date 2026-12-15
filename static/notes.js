@@ -641,7 +641,7 @@ function mountNotePane(entry) {
   const top = el("div","note-reader-titlebar");
   top.append(back,title,zen,outlineToggle,star,actions);
   const meta = el("div","note-reader-meta");
-  meta.append(locationLabel,status,retry);
+  meta.append(locationLabel,projectBadges("note",entry.id),status,retry);
   header.append(top,meta,outline);
   const conflict = el("div","note-conflict");
   conflict.hidden = true;

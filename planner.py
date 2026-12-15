@@ -17,6 +17,58 @@ NOTE_CATEGORIES = ('technology', 'life', 'reflection')
 ENTRY_FIELDS = 'kind,title,content,status,pinned,category,content_rich,note_folder,note_top'
 
 
+# SQL identifiers come exclusively from these fixed resource definitions.
+PROJECT_SOURCES = {
+    'task': ('agenda', "r.removed IS NULL AND r.kind='task'"),
+    'note': ('workspace_entries', "r.removed IS NULL AND r.kind='note'"),
+    'file': ('files', 'r.trashed IS NULL'),
+}
+
+
+def project_links(db):
+    links = []
+    for kind, (table, active) in PROJECT_SOURCES.items():
+        extra = ',r.completed' if kind == 'task' else ''
+        links.extend(dict(row) for row in db.execute(f"""
+            SELECT l.project,l.target,'{kind}' AS kind{extra}
+            FROM project_{kind}s l JOIN {table} r ON r.id=l.target
+            JOIN workspace_entries p ON p.id=l.project
+            WHERE p.kind='project' AND p.removed IS NULL AND {active}
+            ORDER BY l.project,l.target"""))
+    return links
+
+
+def link_project(db, project, kind, target):
+    if kind not in PROJECT_SOURCES:
+        abort(400, '未知资料类型')
+    table, active = PROJECT_SOURCES[kind]
+    return db.execute(f"""INSERT OR IGNORE INTO project_{kind}s(project,target)
+        SELECT p.id,r.id FROM workspace_entries p JOIN {table} r ON r.id=?
+        WHERE p.id=? AND p.kind='project' AND p.removed IS NULL AND {active}""",
+        (target,project)).rowcount
+
+
+@planner.route('/workspace/projects/<project>/<kind>/<target>',methods=['PUT','DELETE'])
+def project_reference(project,kind,target):
+    if kind not in PROJECT_SOURCES:
+        abort(400, '未知资料类型')
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        if request.method == 'DELETE':
+            db.execute(f'DELETE FROM project_{kind}s WHERE project=? AND target=?',(project,target))
+        elif not link_project(db,project,kind,target) and not db.execute(
+            f'SELECT 1 FROM project_{kind}s WHERE project=? AND target=?',(project,target)).fetchone():
+            abort(404, '项目或资料不存在')
+    return jsonify(ok=True)
+
+
+@planner.get('/workspace/project-tasks')
+def project_tasks():
+    with database() as db:
+        return jsonify(tasks=[dict(r) for r in db.execute("""SELECT id,title,day,completed,updated
+            FROM agenda WHERE kind='task' AND removed IS NULL ORDER BY completed,day DESC""")])
+
+
 def initialize(db):
     db.executescript('''
         CREATE TABLE IF NOT EXISTS agenda (
@@ -64,6 +116,11 @@ def initialize(db):
         CREATE INDEX IF NOT EXISTS entries_active_kind ON workspace_entries(removed, kind, pinned DESC, updated DESC);
         CREATE INDEX IF NOT EXISTS entries_note_folder ON workspace_entries(note_folder);
     ''')
+    for kind, (table, _) in PROJECT_SOURCES.items():
+        db.execute(f"""CREATE TABLE IF NOT EXISTS project_{kind}s (
+            project TEXT NOT NULL REFERENCES workspace_entries(id) ON DELETE CASCADE,
+            target TEXT NOT NULL REFERENCES {table}(id) ON DELETE CASCADE,
+            PRIMARY KEY(project,target))""")
     planner_journal.initialize(db)
 
 
@@ -329,7 +386,7 @@ def workspace_entries():
         rows = db.execute('SELECT * FROM workspace_entries WHERE removed IS NULL ORDER BY pinned DESC, updated DESC')
         trash = db.execute("SELECT * FROM workspace_entries WHERE kind='note' AND removed IS NOT NULL ORDER BY removed DESC")
         folders = db.execute('SELECT * FROM note_folders ORDER BY name, id')
-        return jsonify(entries=[dict(row) for row in rows], note_folders=[dict(row) for row in folders],
+        return jsonify(project_links=project_links(db), entries=[dict(row) for row in rows], note_folders=[dict(row) for row in folders],
                        trashed_notes=[dict(row) for row in trash])
 
 
@@ -492,6 +549,7 @@ def export_workspace():
             for row in db.execute('SELECT day,content FROM planner_journal ORDER BY day')
         ]
         data['weather'] = [dict(row) for row in db.execute('SELECT * FROM planner_journal_weather ORDER BY day')]
+        data['project_links'] = project_links(db)
         data['bookmark_folders'] = [dict(r) for r in db.execute('SELECT * FROM bookmark_folders')]
         data['bookmarks'] = [dict(r) for r in db.execute(
             'SELECT * FROM bookmarks WHERE removed IS NULL ORDER BY position IS NULL,position,updated DESC')]
@@ -518,7 +576,7 @@ def import_workspace():
     if data.get('format') != 'personal-workstation' or data.get('version') not in (1, 2):
         abort(400, '请选择工作站导出的 JSON 文件')
     groups = {key: data.get(key, []) for key in ('agenda', 'entries', 'journal', 'weather', 'note_folders',
-        'bookmark_folders', 'bookmarks', 'bookmark_projects')}
+        'bookmark_folders', 'bookmarks', 'bookmark_projects', 'project_links')}
     for rows in groups.values():
         if not isinstance(rows, list) or len(rows) > 10000 or not all(isinstance(row, dict) for row in rows):
             abort(400, '导入文件中有无效或过多的记录')
@@ -574,6 +632,8 @@ def import_workspace():
                     abort(400, str(error))
                 added += 1
         added += bookmarks.import_library(db, groups, import_id)
+        for row in groups['project_links']:
+            added += link_project(db, import_id(row.get('project')), row.get('kind'), import_id(row.get('target')))
         skipped = sum(map(len, groups.values())) - added
         if note:
             imported_note = db.execute(

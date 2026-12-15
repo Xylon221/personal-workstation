@@ -803,6 +803,7 @@ function editAgenda(item=null, kind="task", day=todayKey(), title="") {
       toast(item ? "已保存更改" : "已添加");
     }, "保存");
   $("#form-dialog").classList.add("agenda-form");
+  if (item?.kind==="task") $("#dialog-fields").prepend(projectBadges("task",item.id));
   const schedule = el("div","agenda-field-pair");
   $("[for=dialog-field-day]").before(schedule);
   for (const key of ["day","at_time"]) {

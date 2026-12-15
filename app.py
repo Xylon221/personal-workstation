@@ -519,7 +519,7 @@ def pulse():
         ).fetchone()
         nf_rows = db.execute("SELECT id, category, name FROM note_folders ORDER BY id").fetchall()
         entries_sig = hashlib.blake2b(
-            f"{tuple(en_row)}|{[(r[0], r[1], r[2]) for r in nf_rows]}".encode(), digest_size=8
+            f"{planner.project_links(db)}|{tuple(en_row)}|{[(r[0], r[1], r[2]) for r in nf_rows]}".encode(), digest_size=8
         ).hexdigest()
 
         bm_sig = ""

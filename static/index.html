@@ -11,25 +11,26 @@
 <link rel="manifest" href="/static/manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="工作站">
-<script src="/static/preferences.js?v=6.2"></script>
-<link rel="stylesheet" href="/static/style.css?v=6.2">
-<link rel="stylesheet" href="/static/landscape.css?v=6.2">
-<link rel="stylesheet" href="/static/journal.css?v=6.2">
-<link rel="stylesheet" href="/static/workspace.css?v=6.2">
-<link rel="stylesheet" href="/static/apps.css?v=6.2">
-<link rel="stylesheet" href="/static/notes.css?v=6.2">
-<link rel="stylesheet" href="/static/bookmarks.css?v=6.2">
-<link rel="stylesheet" href="/static/desktop.css?v=6.2">
-<script src="/static/app.js?v=6.2" defer></script>
-<script src="/static/desk.js?v=6.2" defer></script>
-<script src="/static/journal-weather.js?v=6.2" defer></script>
-<script src="/static/journal.js?v=6.2" defer></script>
-<script src="/static/wallpapers.js?v=6.2" defer></script>
-<script src="/static/workspace.js?v=6.2" defer></script>
-<script src="/static/notes.js?v=6.2" defer></script>
-<script src="/static/bookmarks.js?v=6.2" defer></script>
-<script src="/static/inscriptions.js?v=6.2" defer></script>
-<script src="/static/portal.js?v=6.2" defer></script>
+<script src="/static/preferences.js?v=6.3"></script>
+<link rel="stylesheet" href="/static/style.css?v=6.3">
+<link rel="stylesheet" href="/static/landscape.css?v=6.3">
+<link rel="stylesheet" href="/static/journal.css?v=6.3">
+<link rel="stylesheet" href="/static/workspace.css?v=6.3">
+<link rel="stylesheet" href="/static/apps.css?v=6.3">
+<link rel="stylesheet" href="/static/notes.css?v=6.3">
+<link rel="stylesheet" href="/static/bookmarks.css?v=6.3">
+<link rel="stylesheet" href="/static/desktop.css?v=6.3">
+<script src="/static/app.js?v=6.3" defer></script>
+<script src="/static/desk.js?v=6.3" defer></script>
+<script src="/static/journal-weather.js?v=6.3" defer></script>
+<script src="/static/journal.js?v=6.3" defer></script>
+<script src="/static/wallpapers.js?v=6.3" defer></script>
+<script src="/static/workspace.js?v=6.3" defer></script>
+<script src="/static/notes.js?v=6.3" defer></script>
+<script src="/static/bookmarks.js?v=6.3" defer></script>
+<script src="/static/projects.js?v=6.3" defer></script>
+<script src="/static/inscriptions.js?v=6.3" defer></script>
+<script src="/static/portal.js?v=6.3" defer></script>
 </head>
 <body>
 <main id="portal-view" class="portal scenic-surface" aria-labelledby="portal-title" hidden>
@@ -471,6 +472,16 @@
   </div></div></div></div>
 </dialog>
 <input type="file" id="work-import-input" accept=".json,application/json" hidden>
+<dialog class="form-dialog inspector" id="project-hub" aria-labelledby="hub-title">
+  <div class="dialog-heading"><h2 id="hub-title"></h2><button class="button secondary" id="hub-edit">编辑</button><button class="icon-button" id="hub-close" aria-label="关闭项目"><span data-icon="x"></span></button></div>
+  <div class="dialog-body">
+    <div id="hub-meta"></div><p id="hub-description"></p>
+    <div class="hub-progress"><span id="hub-percent"></span><progress id="hub-meter" max="1"></progress></div>
+    <div id="hub-resources"></div>
+    <section id="hub-picker" hidden><div class="dialog-heading"><h3 id="picker-title"></h3><button class="text-button" id="picker-done">完成</button></div>
+    <input type="search" id="hub-query" placeholder="搜索资料" aria-label="搜索资料"><div id="hub-options"></div></section>
+  </div>
+</dialog>
 <dialog id="project-bookmarks-dialog" class="form-dialog" aria-labelledby="project-bookmarks-title">
   <div class="dialog-heading"><h2 id="project-bookmarks-title">项目网站</h2><button type="button" id="close-project-bookmarks" class="icon-button" aria-label="关闭项目网站"><span data-icon="x"></span></button></div>
   <p id="project-bookmarks-name" class="status-note"></p>

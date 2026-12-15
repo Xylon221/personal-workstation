@@ -427,7 +427,7 @@ function openForm(title,description,fields,action,submit="确定",danger=false){
   mandatoryPassword=false;modalAction=action;$("#dialog-title").textContent=title;$("#dialog-description").textContent=description;$("#dialog-error").textContent="";$("#dialog-submit").textContent=submit;$("#dialog-submit").classList.toggle("danger",danger);$("#dialog-submit").disabled=false;
   $("#cancel-form").hidden=false;$("#close-form").hidden=false;const container=$("#dialog-fields");container.replaceChildren();
   $("#dialog-tools").replaceChildren();
-  $("#form-dialog").classList.remove("agenda-form");
+  $("#form-dialog").classList.remove("agenda-form","project-form");
   $(".dialog-body",$("#form-dialog")).scrollTop=0;
   fields.forEach(field=>{
     const id="dialog-field-"+field.name,label=el("label",null,field.label);label.htmlFor=id;let input;
@@ -481,6 +481,7 @@ function previewMessage(title,message,retry){
 async function openPreview(file){
   if (file.id!==activePreview || !$("#preview-dialog").open) rememberWorkVisit("file", file.id);
   clearTimeout(previewTimer);activePreview=file.id;$("#preview-name").textContent=file.name;$("#preview-meta").textContent=formatSize(file.size)+" · "+folderPath(file.folder);
+  $("#preview-meta").append(projectBadges("file",file.id));
   $("#edit-txt")?.remove();
   $("#preview-icon").innerHTML=icon(kindIcons[file.kind]);$("#preview-download").href="/api/files/"+file.id+"/download";$("#preview-content").replaceChildren();
   $("#preview-versions").onclick=()=>openVersions(file,true);

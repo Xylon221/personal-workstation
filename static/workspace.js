@@ -305,7 +305,9 @@ function workEntryRow(entry) {
   const wrap = el("div","work-entry-row");
   const row = workspaceRow(workIcons.project,entry.title,entry.content.slice(0,75),()=>editWorkEntry("project",entry));
   wrap.dataset.projectState = entry.status;
-  const meta = projectStates[entry.status]+" · "+versionDate.format(new Date(entry.updated*1000));
+  const tasks = projectRefs.filter(r=>r.project===entry.id && r.kind==="task");
+  const meta = projectStates[entry.status]+" · "+(tasks.length
+    ? tasks.filter(t=>t.completed).length+"/"+tasks.length+" 项完成" : versionDate.format(new Date(entry.updated*1000)));
   $(".work-row-text",row).append(el("small","project-state",meta));
   const star = iconButton("star",entry.pinned ? "取消收藏" : "收藏",async ()=>{
     star.disabled = true;
@@ -327,9 +329,12 @@ async function reloadWorkEntries(quiet=false) {
   try {
     const result = await api("/workspace/entries");
     if (request!==entriesRequest || csrf!==session) return;
-    const changed = !entriesLoaded || JSON.stringify(workEntries)!==JSON.stringify(result.entries);
+    const changed = !entriesLoaded || JSON.stringify(workEntries)!==JSON.stringify(result.entries)
+      || JSON.stringify(projectRefs)!==JSON.stringify(result.project_links);
+    projectRefs = result.project_links || [];
     updateNoteLibrary(result);
     workEntries = result.entries;
+    $$(".project-badges").forEach(updateProjectBadges);
     entriesLoaded = true;
     if (changed) renderWorkEntries();
     else renderNotes();
@@ -344,7 +349,8 @@ async function reloadWorkEntries(quiet=false) {
   }
 }
 
-function editWorkEntry(kind, entry=null, draft="") {
+function editWorkEntry(kind, entry=null, draft="", editing=false) {
+  if (kind==="project" && entry && !editing) return openProjectHub(entry);
   if (kind==="note") return entry ? selectWorkNote(entry,true) : newWorkspaceNote(draft);
   if (entry) rememberWorkVisit(kind,entry.id);
   const fields = [
@@ -361,6 +367,7 @@ function editWorkEntry(kind, entry=null, draft="") {
     await reloadWorkEntries();
     toast("已保存");
   },"保存");
+  $("#form-dialog").classList.add("project-form");
   if (!entry) return;
   $("#dialog-fields").append(projectBookmarkSummary(entry));
   $("#dialog-fields").append(iconButton("trash","删除"+workLabels[kind],async event=>{
