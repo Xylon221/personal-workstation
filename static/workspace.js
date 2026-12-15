@@ -109,7 +109,9 @@ function highlightText(node, query) {
 function renderDailySummary(completed, pending) {
   const summary = $("#work-summary");
   const details = $("#open-day-summary");
-  details.hidden = !completed.length && !pending.length;
+  const badge = $("#today-progress");
+  details.hidden = badge.hidden = !completed.length && !pending.length;
+  badge.onclick = ()=>details.click();
   const groups = [[completed,"已完成","check"],[pending,"待完成","dot"]];
   details.onclick = ()=>{
     const dialog = $("#day-summary-dialog");
@@ -128,6 +130,9 @@ function renderDailySummary(completed, pending) {
     return;
   }
   const completion = Math.round(100*completed.length/(completed.length+pending.length));
+  badge.textContent = completed.length+"/"+(completed.length+pending.length);
+  badge.setAttribute("aria-label","今日待办完成 "+completion+"%，查看小结");
+  badge.style.setProperty("--progress",completion+"%");
   const progress = el("div","health-progress");
   const ring = el("div","health-ring");
   ring.setAttribute("role","img");
@@ -606,7 +611,7 @@ function getWorkLayout() {
   const saved = workspacePreferences.get("layout", []);
   const order = new Map((Array.isArray(saved) ? saved : []).filter(item=>item && Object.hasOwn(moduleLabels,item.id))
     .map(item=>[item.id,{id:item.id,visible:item.visible!==false,size:["wide","compact"].includes(item.size) ? item.size : "auto"}]));
-  for (const id of Object.keys(moduleLabels)) if (!order.has(id)) order.set(id,{id,visible:true});
+  for (const id of Object.keys(moduleLabels)) if (!order.has(id)) order.set(id,{id,visible:id!=="summary"});
   if (workspacePreferences.get("layoutVersion",0)<4 && [oldLayout.join(),previousLayout.join()].includes([...order.keys()].join())) {
     return standardLayout.map(id=>order.get(id));
   }
@@ -849,6 +854,19 @@ collapseSidebar.addEventListener("click",()=>{
   updateSidebarToggle();
 });
 updateSidebarToggle();
+function positionDeskTools() {
+  const edit = $("#edit-work-layout");
+  const date = $("#desk-date");
+  if (compactLayout.matches) {
+    $(".agenda-create").prepend(edit);
+    $(".desk-heading-meta").append(date);
+  } else {
+    $("#quick-create").before(edit);
+    $(".topbar-inner").prepend(date);
+  }
+}
+compactLayout.addEventListener("change",positionDeskTools);
+positionDeskTools();
 const workFocus = $("#work-focus");
 workFocus.addEventListener("click",()=>{
   const host = $("#workspace");

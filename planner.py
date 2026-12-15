@@ -111,7 +111,13 @@ def journal_dates():
     if start > end:
         abort(400, '结束日期不能早于开始日期')
     with database() as db:
-        return jsonify(dates=planner_journal.saved_days(db, start, end))
+        result = dict(dates=planner_journal.saved_days(db, start, end))
+        today = workspace_today()
+        if start <= today <= end:
+            entry = planner_journal.get_day(db, today)
+            result['today'] = {k: entry[k].strip()[:140] for k in ('body','events','reflection','goals','notes','exercise')}
+            result['today']['updated'] = entry['updated']
+        return jsonify(result)
 
 
 @planner.get('/journal/<day>')

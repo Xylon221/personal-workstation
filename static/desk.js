@@ -135,6 +135,7 @@ function resetDesk() {
   items = [];
   todayExpanded = false;
   journalDates.clear();
+  renderDeskExcerpt({});
   lastPlannerSignature = "";
   lastJournalDatesKey = "";
   resetJournal();
@@ -227,12 +228,14 @@ async function refreshJournalDates(days) {
   const requestId = ++journalDateRequest;
   const today = todayKey();
   const ranges = [[days[0], days.at(-1)]];
-  if (!days.includes(today)) ranges.push([today, today]);
+  if (!days.includes(today) || days[0]>nextDay(today,-6)) ranges.push([nextDay(today,-6),today]);
   try {
     const replies = await Promise.all(ranges.map(([start,end]) =>
       api("/journal?" + new URLSearchParams({start,end}))));
     if (!csrf || requestId !== journalDateRequest) return;
-    const nextDates = replies.flatMap(result => result.dates);
+    const nextDates = [...new Set(replies.flatMap(result=>result.dates))];
+    const entry = replies.find(result=>result.today)?.today;
+    if (entry) renderDeskExcerpt(entry);
     const nextKey = today + "|" + nextDates.join(",");
     journalDates = new Set(nextDates);
     if (nextKey !== lastJournalDatesKey) {
@@ -244,7 +247,24 @@ async function refreshJournalDates(days) {
   }
 }
 
+function renderDeskExcerpt(entry) {
+  const text = [entry.body,entry.events,entry.reflection,entry.goals,entry.notes,entry.exercise].find(v=>v?.trim());
+  $("#journal-excerpt").textContent = text?.trim().slice(0,140) || "记下今天值得回顾的事。";
+  $("#desk-journal-action").title = entry.updated ? "最后编辑 "+versionDate.format(new Date(entry.updated*1000)) : "";
+}
+
 function renderJournalStatus() {
+  const days = Array.from({length:7},(_,i)=>nextDay(todayKey(),i-6));
+  const week = $("#journal-week");
+  week.replaceChildren(...days.map(day=>{
+    const label = "日一二三四五六"[dayAsDate(day).getUTCDay()];
+    const button = el("button",journalDates.has(day) ? "recorded" : "",label);
+    button.title = day + (journalDates.has(day) ? " 已记录" : " 未记录");
+    button.setAttribute("aria-label",button.title);
+    button.onclick = ()=>showPage("journal",true,true,day);
+    return button;
+  }));
+  week.append(el("span",null,"近 7 天 · "+days.filter(day=>journalDates.has(day)).length+" 天"));
   const saved = journalDates.has(todayKey());
   $("#desk-journal-status").textContent = saved ? "今天已记录" : "";
   $("#desk-journal-action").textContent = saved ? "继续写今天的记录" : "写今日记录";
@@ -274,6 +294,7 @@ function updateDayJournalButton() {
 document.addEventListener("journal:saved", event => {
   journalDateRequest++;
   const {day, saved=true} = event.detail;
+  if (day===todayKey() && event.detail.record) renderDeskExcerpt(event.detail.record);
   if (saved) journalDates.add(day);
   else journalDates.delete(day);
   lastJournalDatesKey = todayKey() + "|" + [...journalDates].sort().join(",");
@@ -498,14 +519,14 @@ function agendaRow(item, showDate=false, region="date") {
 function renderDayDashboard() {
   const today = todayKey();
   $("#desk-date").textContent = dashboardDate.format(dayAsDate(today));
-  const tasks = items.filter(item => item.kind === "task" && (item.day === today || (!item.completed && item.day < today)));
-  const incomplete = tasks.filter(item => !item.completed);
-  const todayItems = items.filter(item => item.day === today);
-  const todayEvents = todayItems.filter(item => item.kind === "event").length;
-  const doneToday = todayItems.filter(item=>item.kind==="task" && item.completed).length;
-  $("#task-summary").textContent = (incomplete.length || doneToday)
-    ? doneToday + " 项已完成 · " + incomplete.length + " 项待处理"
-    : todayEvents ? todayEvents + " 项日程" : "";
+  const todayItems = items.filter(item=>item.day===today);
+  const tasks = todayItems.filter(item=>item.kind==="task");
+  const incomplete = tasks.filter(item=>!item.completed);
+  const overdue = items.filter(item=>item.kind==="task" && !item.completed && item.day<today).length;
+  const counts = ["今日待办 "+tasks.length];
+  if (todayItems.length>tasks.length) counts.push("日程 "+(todayItems.length-tasks.length));
+  if (overdue) counts.push("另有逾期 "+overdue+" 项");
+  $("#task-summary").textContent = counts.join(" · ");
   const scheduled = todayItems.sort((a,b) => a.completed - b.completed || Number(Boolean(b.important)) - Number(Boolean(a.important)) || a.at_time.localeCompare(b.at_time));
   setDeskPreview("today-tasks",scheduled,(item,expanded)=>
     agendaRow(item,false,expanded ? "today-all" : "today"),"今天还没有安排");
@@ -528,11 +549,11 @@ function renderDayDashboard() {
   setDeskPreview("attention-items",attention,(item,expanded)=>
     agendaRow(item,true,expanded ? "attention-all" : "attention"),"暂无待处理事项");
   const attentionPanel = moduleNodes.get("attention");
-  attentionPanel.dataset.urgent = String(attention.some(item=>item.important && item.day<=today));
+  attentionPanel.dataset.urgent = String(overdue>0);
   attentionPanel.classList.toggle("module-empty",!attention.length);
   $("#attention-count").textContent = attention.length || "";
   $(".attention-icon").innerHTML = icon(attention.length ? "flag" : "check");
-  renderDailySummary(items.filter(item=>item.kind==="task" && item.completed_day===today), incomplete);
+  renderDailySummary(tasks.filter(item=>item.completed), incomplete);
 
   const horizon = nextDay(today,14);
   const upcoming = items.filter(item => item.kind === "event" && item.day > today && (item.day <= horizon || item.important));

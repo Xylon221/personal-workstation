@@ -440,7 +440,7 @@ async function saveJournalEntry(entry) {
       }
     }
     journalSetBaseline(entry, server);
-    document.dispatchEvent(new CustomEvent("journal:saved", {detail:{day:entry.day}}));
+    document.dispatchEvent(new CustomEvent("journal:saved", {detail:{day:entry.day,record:server}}));
   } catch (error) {
     if (journalRecords.get(entry.day) !== entry) return;
     if (error.data?.journal) {

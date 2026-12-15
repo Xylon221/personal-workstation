@@ -7,24 +7,25 @@
 <title>只想睡大觉 · 个人工作站</title>
 <meta name="theme-color" content="#101b29">
 <link rel="icon" href="data:,">
-<script src="/static/preferences.js?v=5.8"></script>
-<link rel="stylesheet" href="/static/style.css?v=5.6">
-<link rel="stylesheet" href="/static/landscape.css?v=5.3">
-<link rel="stylesheet" href="/static/journal.css?v=5.0">
-<link rel="stylesheet" href="/static/workspace.css?v=5.10">
-<link rel="stylesheet" href="/static/apps.css?v=5.7">
-<link rel="stylesheet" href="/static/notes.css?v=5.1">
-<link rel="stylesheet" href="/static/bookmarks.css?v=5.5">
-<script src="/static/app.js?v=5.10" defer></script>
-<script src="/static/desk.js?v=5.10" defer></script>
-<script src="/static/journal-weather.js?v=weather1" defer></script>
-<script src="/static/journal.js?v=5.0" defer></script>
-<script src="/static/wallpapers.js?v=5.8" defer></script>
-<script src="/static/workspace.js?v=5.11" defer></script>
-<script src="/static/notes.js?v=5.8" defer></script>
-<script src="/static/bookmarks.js?v=5.6" defer></script>
-<script src="/static/inscriptions.js?v=5.4" defer></script>
-<script src="/static/portal.js?v=5.8" defer></script>
+<script src="/static/preferences.js?v=6.0"></script>
+<link rel="stylesheet" href="/static/style.css?v=6.0">
+<link rel="stylesheet" href="/static/landscape.css?v=6.0">
+<link rel="stylesheet" href="/static/journal.css?v=6.0">
+<link rel="stylesheet" href="/static/workspace.css?v=6.0">
+<link rel="stylesheet" href="/static/apps.css?v=6.0">
+<link rel="stylesheet" href="/static/notes.css?v=6.0">
+<link rel="stylesheet" href="/static/bookmarks.css?v=6.0">
+<link rel="stylesheet" href="/static/desktop.css?v=6.0">
+<script src="/static/app.js?v=6.0" defer></script>
+<script src="/static/desk.js?v=6.0" defer></script>
+<script src="/static/journal-weather.js?v=6.0" defer></script>
+<script src="/static/journal.js?v=6.0" defer></script>
+<script src="/static/wallpapers.js?v=6.0" defer></script>
+<script src="/static/workspace.js?v=6.0" defer></script>
+<script src="/static/notes.js?v=6.0" defer></script>
+<script src="/static/bookmarks.js?v=6.0" defer></script>
+<script src="/static/inscriptions.js?v=6.0" defer></script>
+<script src="/static/portal.js?v=6.0" defer></script>
 </head>
 <body>
 <main id="portal-view" class="portal scenic-surface" aria-labelledby="portal-title" hidden>
@@ -131,7 +132,7 @@
       <div id="work-layout-empty" class="panel empty-state" hidden><button class="button secondary" id="adjust-work-layout"><span data-icon="settings"></span>显示工作台模块</button></div>
       <div class="dash-grid">
         <section class="panel todo-panel" data-module="today" aria-labelledby="todo-title">
-          <div class="panel-heading"><span class="module-icon agenda-icon" data-icon="checklist"></span><div><h2 id="todo-title">今日计划</h2><p id="task-summary"></p></div><button class="text-button" data-page="calendar"><span data-icon="calendar"></span>月历</button></div>
+          <div class="panel-heading"><span class="module-icon agenda-icon" data-icon="checklist"></span><div><h2 id="todo-title">今日计划</h2><p id="task-summary"></p></div><button id="today-progress" class="text-button" type="button" title="打开今日小结" hidden></button><button class="text-button" data-page="calendar"><span data-icon="calendar"></span>月历</button></div>
           <div class="overview-lanes">
             <div class="overview-lane"><h3>今天</h3><div id="today-tasks" class="task-list"><div class="work-skeleton" aria-label="正在读取待办"></div></div><button type="button" class="text-button overview-more" id="today-more" hidden>查看全部</button></div>
             <div class="overview-lane" id="upcoming-details"><h3>接下来<span id="upcoming-count"></span></h3><div id="upcoming-items" class="task-list"></div><button type="button" class="text-button overview-more" id="upcoming-more" hidden>查看全部</button></div>
@@ -167,6 +168,8 @@
         </section>
         <section class="panel desk-journal-panel" data-module="journal" aria-labelledby="desk-journal-title">
           <div class="panel-heading"><span class="module-icon journal-icon" data-icon="book"></span><div><h2 id="desk-journal-title">每日记录</h2><p id="desk-journal-status"></p></div></div>
+          <p id="journal-excerpt"></p>
+          <div id="journal-week" aria-label="近七天记录"></div>
           <button type="button" class="button secondary" id="desk-journal-open"><span data-icon="edit"></span><span id="desk-journal-action">写今日记录</span></button>
         </section>
         <section class="panel notes-panel" data-module="quicknote" aria-labelledby="notes-title">
