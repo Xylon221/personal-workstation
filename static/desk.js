@@ -479,7 +479,7 @@ function agendaRow(item, showDate=false, region="date") {
   const details = [
     showDate ? item.day.slice(5).replace("-", "月") + "日" : "",
     item.at_time || (item.kind === "event" ? "全天" : ""),
-    item.kind === "task" && !item.completed && item.day < todayKey() ? "已逾期" : ""
+    item.kind === "task" && !item.completed && item.day && item.day < todayKey() ? "已逾期" : ""
   ].filter(Boolean).join(" · ");
   titleButton.append(title);
   if (details) titleButton.append(el("small", null, details));
@@ -534,7 +534,7 @@ function renderDayDashboard() {
   setDeskPreview("today-tasks",scheduled,(item,expanded)=>
     agendaRow(item,false,expanded ? "today-all" : "today"),"今天还没有安排");
   const attention = items.filter(item=>item.kind==="task" && !item.completed &&
-    (item.day<today || (item.important && item.day>today)));
+    (item.day && item.day<today || (item.important && item.day>today)));
   const overdueTasks = attention.filter(item => item.day < today);
   const rescheduleBtn = $("#attention-reschedule");
   if (rescheduleBtn) {
@@ -768,6 +768,7 @@ async function changeAgenda(id, changes) {
   try {
     await api("/agenda/" + id, {method:"PATCH",body:changes});
     await refreshPlanner(false, { includeJournal: false });
+    if (projectRefs.some(ref=>ref.kind==="task" && ref.target===id)) await reloadWorkEntries(true);
     return true;
   } catch (error) {
     toast(error.message);
@@ -787,7 +788,8 @@ function editAgenda(item=null, kind="task", day=todayKey(), title="") {
   const name = (item?.kind || kind) === "event" ? "日程" : "待办";
   openForm((item ? "编辑" : "新建") + name, "",
     [{name:"title",label:"标题",value:item?.title || title,maxLength:160},
-     {name:"day",label:"日期",type:"date",value:item?.day || day},
+     {name:"day",label:"计划日",type:"date",required:false,value:item ? item.day : day},
+     {name:"due_day",label:"截止日",type:"date",required:false,value:item?.due_day},
      {name:"at_time",label:"时间（可留空）",type:"time",required:false,value:item?.at_time},
      {name:"kind",label:"类型",options:[{value:"task",label:"待办"},{value:"event",label:"日程"}],value:item?.kind || kind},
      {name:"important",label:"提醒",options:[{value:"0",label:"普通"},{value:"1",label:"重要"}],value:item?.important ? "1" : "0"},
@@ -796,17 +798,25 @@ function editAgenda(item=null, kind="task", day=todayKey(), title="") {
     async value => {
       await api("/agenda" + (item ? "/" + item.id : ""), {method:item?"PATCH":"POST",body:{...value,important:value.important==="1"}});
       await refreshPlanner(false, { includeJournal: false });
+      if (item && projectRefs.some(ref=>ref.kind==="task" && ref.target===item.id)) await reloadWorkEntries(true);
       toast(item ? "已保存更改" : "已添加");
     }, "保存");
   $("#form-dialog").classList.add("agenda-form");
   if (item?.kind==="task") $("#dialog-fields").prepend(projectBadges("task",item.id));
   const schedule = el("div","agenda-field-pair");
   $("[for=dialog-field-day]").before(schedule);
-  for (const key of ["day","at_time"]) {
+  for (const key of ["day","at_time","due_day"]) {
     const pair = el("div");
     pair.append($("[for=dialog-field-"+key+"]"),$("#dialog-field-"+key));
     schedule.append(pair);
   }
+  const typeField = $("#dialog-field-kind");
+  const updateSchedule = ()=>{
+    $("#dialog-field-day").required=typeField.value==="event";
+    $("#dialog-field-due_day").parentElement.hidden=typeField.value==="event";
+  };
+  typeField.addEventListener("change",updateSchedule);
+  updateSchedule();
   const more = el("details","agenda-options");
   more.append(el("summary",null,"更多选项"));
   more.open = Boolean(item?.important || item?.detail || item?.file_id);

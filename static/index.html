@@ -11,27 +11,28 @@
 <link rel="manifest" href="/static/manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="工作站">
-<script src="/static/preferences.js?v=6.9"></script>
-<link rel="stylesheet" href="/static/style.css?v=6.9">
-<link rel="stylesheet" href="/static/landscape.css?v=6.9">
-<link rel="stylesheet" href="/static/journal.css?v=6.9">
-<link rel="stylesheet" href="/static/workspace.css?v=6.9">
-<link rel="stylesheet" href="/static/apps.css?v=6.9">
-<link rel="stylesheet" href="/static/notes.css?v=6.9">
-<link rel="stylesheet" href="/static/bookmarks.css?v=6.9">
-<link rel="stylesheet" href="/static/desktop.css?v=6.9">
-<script src="/static/app.js?v=6.9" defer></script>
-<script src="/static/desk.js?v=6.9" defer></script>
-<script src="/static/journal-weather.js?v=6.9" defer></script>
-<script src="/static/journal.js?v=6.9" defer></script>
-<script src="/static/wallpapers.js?v=6.9" defer></script>
-<script src="/static/workspace.js?v=6.9" defer></script>
-<script src="/static/notes.js?v=6.9" defer></script>
-<script src="/static/site-marks.js?v=6.9" defer></script>
-<script src="/static/bookmarks.js?v=6.9" defer></script>
-<script src="/static/projects.js?v=6.9" defer></script>
-<script src="/static/inscriptions.js?v=6.9" defer></script>
-<script src="/static/portal.js?v=6.9" defer></script>
+<script src="/static/preferences.js?v=7.0"></script>
+<link rel="stylesheet" href="/static/style.css?v=7.0">
+<link rel="stylesheet" href="/static/landscape.css?v=7.0">
+<link rel="stylesheet" href="/static/journal.css?v=7.0">
+<link rel="stylesheet" href="/static/workspace.css?v=7.0">
+<link rel="stylesheet" href="/static/apps.css?v=7.0">
+<link rel="stylesheet" href="/static/notes.css?v=7.0">
+<link rel="stylesheet" href="/static/bookmarks.css?v=7.0">
+<link rel="stylesheet" href="/static/desktop.css?v=7.0">
+<script src="/static/app.js?v=7.0" defer></script>
+<script src="/static/desk.js?v=7.0" defer></script>
+<script src="/static/journal-weather.js?v=7.0" defer></script>
+<script src="/static/journal.js?v=7.0" defer></script>
+<script src="/static/wallpapers.js?v=7.0" defer></script>
+<script src="/static/workspace.js?v=7.0" defer></script>
+<script src="/static/notes.js?v=7.0" defer></script>
+<script src="/static/site-marks.js?v=7.0" defer></script>
+<script src="/static/bookmarks.js?v=7.0" defer></script>
+<link rel="stylesheet" href="/static/projects.css?v=7.0">
+<script src="/static/projects.js?v=7.0" defer></script>
+<script src="/static/inscriptions.js?v=7.0" defer></script>
+<script src="/static/portal.js?v=7.0" defer></script>
 </head>
 <body>
 <main id="portal-view" class="portal scenic-surface" aria-labelledby="portal-title" hidden>
@@ -241,7 +242,15 @@
 
     <section id="journal-view" aria-label="每日记录" hidden></section>
     <section id="projects-view" aria-labelledby="projects-title" hidden>
-      <header class="page-hero"><h1 id="projects-title" tabindex="-1">项目</h1><div class="hero-actions"><div class="view-toggle" role="group" aria-label="项目视图"><button type="button" class="icon-button" id="project-list-view" aria-label="项目列表"><span data-icon="list"></span></button><button type="button" class="icon-button" id="project-grid-view" aria-label="项目卡片"><span data-icon="grid"></span></button></div><button class="button primary" id="add-project"><span data-icon="plus"></span>新建项目</button></div></header>
+      <header class="page-hero project-toolbar">
+        <h1 id="projects-title" tabindex="-1">项目</h1>
+        <div class="project-filters" role="group" aria-label="项目状态">
+          <button class="text-button" data-project-filter="active" aria-pressed="true">进行中</button>
+          <button class="text-button" data-project-filter="planned" aria-pressed="false">计划中</button>
+          <button class="text-button" data-project-filter="done" aria-pressed="false">已完成</button>
+        </div>
+        <button class="icon-button" id="add-project" title="新建项目" aria-label="新建项目"><span data-icon="plus"></span></button>
+      </header>
       <div class="panel work-library" id="project-list"></div>
     </section>
     <section id="notes-view" aria-labelledby="notes-page-title" hidden>
@@ -492,7 +501,6 @@
   <div class="dialog-heading"><h2 id="hub-title"></h2><button class="button secondary" id="hub-edit">编辑</button><button class="icon-button" id="hub-close" aria-label="关闭项目"><span data-icon="x"></span></button></div>
   <div class="dialog-body">
     <div id="hub-meta"></div><p id="hub-description"></p>
-    <div class="hub-progress"><span id="hub-percent"></span><progress id="hub-meter" max="1"></progress></div>
     <div id="hub-resources"></div>
     <section id="hub-picker" hidden><div class="dialog-heading"><h3 id="picker-title"></h3><button class="text-button" id="picker-done">完成</button></div>
     <input type="search" id="hub-query" placeholder="搜索资料" aria-label="搜索资料"><div id="hub-options"></div></section>

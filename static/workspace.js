@@ -72,7 +72,7 @@ function setPaletteActive(index) {
   options.forEach((btn, i) => btn.classList.toggle("is-active", i === paletteIndex));
   options[paletteIndex]?.scrollIntoView({ block: "nearest" });
 }
-let projectView = workspacePreferences.get("projectView","list")==="grid" ? "grid" : "list";
+let projectFilter = "active";
 let layoutEditing = false;
 let draggedModule = null;
 let recentVisits = workspacePreferences.get("recent", []);
@@ -290,11 +290,14 @@ function renderWorkRecent() {
   },"打开或收藏的内容会出现在这里");
 }
 
+function renderProjectList() {
+  const projects = workEntries.filter(entry=>entry.kind==="project" && entry.status===projectFilter);
+  $("#project-list").replaceChildren(...(projects.length ? projects.map(entry=>workEntryRow(entry)) :
+    [emptyLine("暂无"+projectStates[projectFilter]+"的项目")]));
+}
+
 function renderWorkEntries() {
-  const allProjects = workEntries.filter(entry=>entry.kind==="project");
-  $("#add-project").hidden = !allProjects.length;
-  $("#project-list").replaceChildren(...(allProjects.length ? allProjects.map(entry=>workEntryRow(entry)) :
-    [emptyLine("还没有项目"),workspaceRow("plus","新建项目","",()=>editWorkEntry("project"))]));
+  renderProjectList();
   renderNotes();
   const projects = workEntries.filter(entry=>entry.kind==="project" && entry.status==="active");
   moduleNodes.get("projects").classList.toggle("module-empty",!projects.length);
@@ -304,12 +307,16 @@ function renderWorkEntries() {
 
 function workEntryRow(entry) {
   const wrap = el("div","work-entry-row");
-  const row = workspaceRow(workIcons.project,entry.title,entry.content.slice(0,75),()=>editWorkEntry("project",entry));
-  wrap.dataset.projectState = entry.status;
-  const tasks = projectRefs.filter(r=>r.project===entry.id && r.kind==="task");
-  const meta = projectStates[entry.status]+" · "+(tasks.length
-    ? tasks.filter(t=>t.completed).length+"/"+tasks.length+" 项完成" : versionDate.format(new Date(entry.updated*1000)));
-  $(".work-row-text",row).append(el("small","project-state",meta));
+  const next = nextProjectTask(entry);
+  const deadline = projectDeadline(entry);
+  const row = workspaceRow(workIcons.project,entry.title,next?.title || deadline?.title || "",()=>editWorkEntry("project",entry));
+  if (deadline) {
+    const date = el("time","project-deadline",shortProjectDay(deadline.due_day));
+    date.dateTime = deadline.due_day;
+    date.title = deadline.title + " · " + deadline.due_day;
+    date.classList.toggle("is-late",deadline.due_day<todayKey() && entry.status!=="done");
+    wrap.append(row,date);
+  } else wrap.append(row);
   const star = iconButton("star",entry.pinned ? "取消收藏" : "收藏",async ()=>{
     star.disabled = true;
     try {
@@ -319,7 +326,7 @@ function workEntryRow(entry) {
     finally { star.disabled = false; }
   });
   star.setAttribute("aria-pressed",String(Boolean(entry.pinned)));
-  wrap.append(row,star);
+  wrap.append(star);
   return wrap;
 }
 
@@ -331,8 +338,10 @@ async function reloadWorkEntries(quiet=false) {
     const result = await api("/workspace/entries");
     if (request!==entriesRequest || csrf!==session) return;
     const changed = !entriesLoaded || JSON.stringify(workEntries)!==JSON.stringify(result.entries)
-      || JSON.stringify(projectRefs)!==JSON.stringify(result.project_links);
+      || JSON.stringify(projectRefs)!==JSON.stringify(result.project_links)
+      || JSON.stringify(projectStages)!==JSON.stringify(result.project_stages);
     projectRefs = result.project_links || [];
+    projectStages = result.project_stages || [];
     updateNoteLibrary(result);
     workEntries = result.entries;
     $$(".project-badges").forEach(updateProjectBadges);
@@ -356,8 +365,9 @@ function editWorkEntry(kind, entry=null, draft="", editing=false) {
   if (entry) rememberWorkVisit(kind,entry.id);
   const fields = [
     {name:"title",label:"标题",value:entry?.title,maxLength:160},
-    {name:"status",label:"状态",value:entry?.status,
+    {name:"status",label:"状态",value:entry?.status || projectFilter,
       options:Object.entries(projectStates).map(([value,label])=>({value,label}))},
+    {name:"due_day",label:"截止日",type:"date",required:false,value:entry?.due_day},
     {name:"content",label:"项目说明",type:"textarea",value:entry?.content,maxLength:20000}
   ];
   openForm((entry ? "编辑" : "新建") + workLabels[kind],"",fields,async value=>{
@@ -365,6 +375,7 @@ function editWorkEntry(kind, entry=null, draft="", editing=false) {
       method:entry ? "PATCH" : "POST",body:{kind,...value,...(entry ? {expected:entry.updated} : {})}
     });
     rememberWorkVisit(kind,entry?.id || result.id);
+    if (!entry || value.status!==entry.status) setProjectFilter(value.status);
     await reloadWorkEntries();
     toast("已保存");
   },"保存");
@@ -599,16 +610,15 @@ $("#close-work-quick").addEventListener("click",()=>workQuick.close());
 workQuick.addEventListener("keydown",event=>navigateChoices(event,"#work-create-options button"));
 $("#add-project").addEventListener("click",()=>editWorkEntry("project"));
 $("#add-note").addEventListener("click",()=>editWorkEntry("note"));
-function setProjectView(view) {
-  projectView = view;
-  $("#project-list").dataset.view = view;
-  $("#project-list-view").setAttribute("aria-pressed",String(view==="list"));
-  $("#project-grid-view").setAttribute("aria-pressed",String(view==="grid"));
-  workspacePreferences.set("projectView",view);
+function setProjectFilter(filter) {
+  projectFilter=filter;
+  for (const button of $$("[data-project-filter]")) {
+    button.setAttribute("aria-pressed",String(button.dataset.projectFilter===filter));
+  }
+  renderProjectList();
 }
-$("#project-list-view").addEventListener("click",()=>setProjectView("list"));
-$("#project-grid-view").addEventListener("click",()=>setProjectView("grid"));
-setProjectView(projectView);
+$$("[data-project-filter]").forEach(button=>button.onclick=()=>setProjectFilter(button.dataset.projectFilter));
+
 $("#copy-quick-note").addEventListener("click",()=>{
   const value = $("#note-text").value;
   if (value.trim()) editWorkEntry("note",null,value);

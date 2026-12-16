@@ -14,7 +14,7 @@ import bookmarks
 planner = Blueprint('planner', __name__, url_prefix='/api')
 WORKSPACE_TZ = ZoneInfo('Asia/Shanghai')
 NOTE_CATEGORIES = ('technology', 'life', 'reflection')
-ENTRY_FIELDS = 'kind,title,content,status,pinned,category,content_rich,note_folder,note_top'
+ENTRY_FIELDS = 'kind,title,content,status,pinned,category,content_rich,note_folder,note_top,due_day'
 
 
 # SQL identifiers come exclusively from these fixed resource definitions.
@@ -28,7 +28,7 @@ PROJECT_SOURCES = {
 def project_links(db):
     links = []
     for kind, (table, active) in PROJECT_SOURCES.items():
-        extra = ',r.completed' if kind == 'task' else ''
+        extra = ',r.completed,r.day,r.due_day,r.title,r.important,l.stage' if kind == 'task' else ''
         links.extend(dict(row) for row in db.execute(f"""
             SELECT l.project,l.target,'{kind}' AS kind{extra}
             FROM project_{kind}s l JOIN {table} r ON r.id=l.target
@@ -56,6 +56,9 @@ def project_reference(project,kind,target):
         db.execute('BEGIN IMMEDIATE')
         if request.method == 'DELETE':
             db.execute(f'DELETE FROM project_{kind}s WHERE project=? AND target=?',(project,target))
+            if kind == 'task':
+                db.execute('UPDATE workspace_entries SET next_task=NULL,updated=? WHERE id=? AND next_task=?',
+                           (time.time(),project,target))
         elif not link_project(db,project,kind,target) and not db.execute(
             f'SELECT 1 FROM project_{kind}s WHERE project=? AND target=?',(project,target)).fetchone():
             abort(404, '项目或资料不存在')
@@ -65,7 +68,7 @@ def project_reference(project,kind,target):
 @planner.get('/workspace/project-tasks')
 def project_tasks():
     with database() as db:
-        return jsonify(tasks=[dict(r) for r in db.execute("""SELECT id,title,day,completed,updated
+        return jsonify(tasks=[dict(r) for r in db.execute("""SELECT id,kind,title,day,due_day,completed,updated,at_time
             FROM agenda WHERE kind='task' AND removed IS NULL ORDER BY completed,day DESC""")])
 
 
@@ -100,6 +103,8 @@ def initialize(db):
         db.execute('UPDATE agenda SET completed_day=day WHERE completed=1')
     if 'important' not in columns:
         db.execute('ALTER TABLE agenda ADD COLUMN important INTEGER NOT NULL DEFAULT 0')
+    if 'due_day' not in columns:
+        db.execute("ALTER TABLE agenda ADD COLUMN due_day TEXT NOT NULL DEFAULT ''")
     entry_columns = {row['name'] for row in db.execute('PRAGMA table_info(workspace_entries)')}
     if 'category' not in entry_columns:
         db.execute("ALTER TABLE workspace_entries ADD COLUMN category TEXT NOT NULL DEFAULT ''")
@@ -110,7 +115,17 @@ def initialize(db):
         db.execute('ALTER TABLE workspace_entries ADD COLUMN note_folder TEXT REFERENCES note_folders(id)')
     if 'note_top' not in entry_columns:
         db.execute('ALTER TABLE workspace_entries ADD COLUMN note_top INTEGER NOT NULL DEFAULT 0')
+    if 'due_day' not in entry_columns:
+        db.execute("ALTER TABLE workspace_entries ADD COLUMN due_day TEXT NOT NULL DEFAULT ''")
+    if 'next_task' not in entry_columns:
+        db.execute('ALTER TABLE workspace_entries ADD COLUMN next_task TEXT REFERENCES agenda(id) ON DELETE SET NULL')
     db.executescript('''
+        CREATE TABLE IF NOT EXISTS project_stages (
+            id TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES workspace_entries(id) ON DELETE CASCADE,
+            title TEXT NOT NULL, kind TEXT NOT NULL, due_day TEXT NOT NULL DEFAULT '',
+            done INTEGER NOT NULL DEFAULT 0, rank INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS stages_by_project ON project_stages(project,rank);
         CREATE INDEX IF NOT EXISTS agenda_active_day ON agenda(removed, day, at_time);
         CREATE INDEX IF NOT EXISTS agenda_completed_day ON agenda(removed, completed_day);
         CREATE INDEX IF NOT EXISTS entries_active_kind ON workspace_entries(removed, kind, pinned DESC, updated DESC);
@@ -121,6 +136,8 @@ def initialize(db):
             project TEXT NOT NULL REFERENCES workspace_entries(id) ON DELETE CASCADE,
             target TEXT NOT NULL REFERENCES {table}(id) ON DELETE CASCADE,
             PRIMARY KEY(project,target))""")
+    if 'stage' not in {row['name'] for row in db.execute('PRAGMA table_info(project_tasks)')}:
+        db.execute('ALTER TABLE project_tasks ADD COLUMN stage TEXT REFERENCES project_stages(id) ON DELETE SET NULL')
     planner_journal.initialize(db)
 
 
@@ -265,6 +282,116 @@ def save_journal_day(day):
         return jsonify(planner_journal.update_day(db, current, changes))
 
 
+def optional_day(value):
+    return '' if value in ('', None) else day_value(value)
+
+
+def flag_value(value):
+    if type(value) not in (bool, int) or value not in (0, 1):
+        abort(400, '状态无效')
+    return int(value)
+
+
+def require_project(db, project_id):
+    project = read_entry(db, project_id)
+    if not project or project['kind'] != 'project' or project['removed'] is not None:
+        abort(404, '项目不存在')
+    return project
+
+
+def project_stages(db):
+    return [dict(row) for row in db.execute("""
+        SELECT s.* FROM project_stages s JOIN workspace_entries p ON p.id=s.project
+        WHERE p.kind='project' AND p.removed IS NULL ORDER BY s.rank,s.id
+    """)]
+
+
+def stage_values(value):
+    kind = value.get('kind', 'milestone')
+    if kind not in ('milestone', 'group'):
+        abort(400, '请选择分组或里程碑')
+    due = optional_day(value.get('due_day')) if kind == 'milestone' else ''
+    done = flag_value(value.get('done', False)) if kind == 'milestone' else 0
+    return text_value(value.get('title'), 120, required=True), kind, due, done
+
+
+def set_project_stage(db, project_id, task_id, stage_id):
+    if stage_id and not db.execute('SELECT 1 FROM project_stages WHERE project=? AND id=?',
+                                   (project_id, stage_id)).fetchone():
+        abort(404, '分组不存在')
+    db.execute('UPDATE project_tasks SET stage=? WHERE project=? AND target=?',
+               (stage_id or None, project_id, task_id))
+
+
+@planner.post('/workspace/projects/<project_id>/stages')
+def add_project_stage(project_id):
+    value = body()
+    stage_id = uuid.uuid4().hex
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        require_project(db, project_id)
+        rank = db.execute('SELECT COALESCE(MAX(rank)+1,0) FROM project_stages WHERE project=?',
+                          (project_id,)).fetchone()[0]
+        db.execute('INSERT INTO project_stages(id,project,title,kind,due_day,done,rank) VALUES(?,?,?,?,?,?,?)',
+                   (stage_id, project_id, *stage_values(value), rank))
+    return jsonify(id=stage_id), 201
+
+
+@planner.route('/workspace/projects/<project_id>/stages/<stage_id>', methods=['PATCH', 'DELETE'])
+def change_project_stage(project_id, stage_id):
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        require_project(db, project_id)
+        stage = db.execute('SELECT * FROM project_stages WHERE id=? AND project=?',
+                           (stage_id, project_id)).fetchone()
+        if not stage:
+            abort(404, '分组不存在')
+        if request.method == 'DELETE':
+            db.execute('DELETE FROM project_stages WHERE id=?', (stage_id,))
+        else:
+            values = stage_values({**dict(stage), **body()})
+            db.execute('UPDATE project_stages SET title=?,kind=?,due_day=?,done=? WHERE id=?', (*values, stage_id))
+    return jsonify(ok=True)
+
+
+@planner.post('/workspace/projects/<project_id>/tasks')
+def add_project_task(project_id):
+    value = body()
+    task_id = uuid.uuid4().hex
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        require_project(db, project_id)
+        insert_agenda(db, task_id, {**value, 'kind': 'task'})
+        link_project(db, project_id, 'task', task_id)
+        set_project_stage(db, project_id, task_id, value.get('stage'))
+    return jsonify(id=task_id), 201
+
+
+@planner.patch('/workspace/projects/<project_id>/tasks/<task_id>')
+def change_project_task(project_id, task_id):
+    value = body()
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        require_project(db, project_id)
+        link = db.execute("""SELECT a.completed FROM project_tasks l JOIN agenda a ON a.id=l.target
+            WHERE l.project=? AND l.target=? AND a.kind='task' AND a.removed IS NULL""",
+            (project_id, task_id)).fetchone()
+        if not link:
+            abort(404, '项目待办不存在')
+        if 'stage' in value:
+            set_project_stage(db, project_id, task_id, value['stage'])
+        if 'next' in value:
+            if flag_value(value['next']):
+                if link['completed']:
+                    abort(409, '请选择尚未完成的待办')
+                db.execute('UPDATE workspace_entries SET next_task=?,updated=? WHERE id=?',
+                           (task_id, time.time(), project_id))
+            else:
+                db.execute('UPDATE workspace_entries SET next_task=NULL,updated=? WHERE id=? AND next_task=?',
+                           (time.time(), project_id, task_id))
+    return jsonify(ok=True)
+
+
 @planner.get('/planner')
 def read():
     start = day_value(request.args.get('start'))
@@ -275,7 +402,7 @@ def read():
     with database() as db:
         items = db.execute('''SELECT a.*, f.name AS file_name FROM agenda a
             LEFT JOIN files f ON a.file_id=f.id AND f.trashed IS NULL
-            WHERE a.removed IS NULL AND (a.day BETWEEN ? AND ? OR (a.kind='task' AND a.completed=0 AND a.day<?)
+            WHERE a.removed IS NULL AND (a.day BETWEEN ? AND ? OR (a.kind='task' AND a.completed=0 AND a.day<>'' AND a.day<?)
             OR a.day BETWEEN ? AND date(?, '+14 days') OR a.completed_day=?
             OR (a.important=1 AND a.completed=0 AND a.day>=?))
             ORDER BY a.day, a.at_time, a.updated''', (start, end, today, today, today, today, today))
@@ -288,10 +415,11 @@ def agenda_values(db, value, old=None):
     old = dict(old) if old else {}
     value = {**old, **value}
     title = text_value(value.get('title'), 160, required=True)
-    day = day_value(value.get('day'))
     kind = value.get('kind')
     if kind not in ('task', 'event'):
         abort(400, '请选择待办或日程')
+    day = optional_day(value.get('day')) if kind == 'task' else day_value(value.get('day'))
+    due_day = optional_day(value.get('due_day')) if kind == 'task' else ''
     at_time = value.get('at_time', '')
     if not isinstance(at_time, str) or (at_time and not (
         len(at_time) == 5 and at_time[2] == ':' and at_time[:2].isascii()
@@ -312,7 +440,14 @@ def agenda_values(db, value, old=None):
             'SELECT 1 FROM files WHERE id=? AND trashed IS NULL', (file_id,)
         ).fetchone():
             abort(404, '关联文件不存在或已移入回收站')
-    return kind, title, day, at_time, detail, int(completed and kind == 'task'), file_id, time.time(), int(important)
+    return kind, title, day, at_time, detail, int(completed and kind == 'task'), file_id, time.time(), int(important), due_day
+
+
+def insert_agenda(db, item_id, value):
+    values = agenda_values(db, value)
+    return db.execute('''INSERT INTO agenda(id,kind,title,day,at_time,detail,completed,file_id,updated,important,due_day,completed_day)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING''',
+        (item_id, *values, workspace_today() if values[5] else None))
 
 
 @planner.post('/agenda')
@@ -320,9 +455,7 @@ def add():
     value = body()
     item_id = uuid.uuid4().hex
     with database() as db:
-        values = agenda_values(db, value)
-        db.execute('''INSERT INTO agenda(id,kind,title,day,at_time,detail,completed,file_id,updated,important,completed_day)
-                      VALUES (?,?,?,?,?,?,?,?,?,?,?)''', (item_id, *values, workspace_today() if values[5] else None))
+        insert_agenda(db, item_id, value)
     return jsonify(id=item_id), 201
 
 
@@ -336,7 +469,7 @@ def change(item_id):
             abort(404, '条目不存在')
         values = agenda_values(db, value, row)
         completed_day = (row['completed_day'] or workspace_today()) if values[5] else None
-        db.execute('''UPDATE agenda SET kind=?,title=?,day=?,at_time=?,detail=?,completed=?,file_id=?,updated=?,important=?,
+        db.execute('''UPDATE agenda SET kind=?,title=?,day=?,at_time=?,detail=?,completed=?,file_id=?,updated=?,important=?,due_day=?,
                       completed_day=? WHERE id=?''', (*values, completed_day, item_id))
     return jsonify(ok=True)
 
@@ -391,12 +524,13 @@ def entry_values(db, value, existing=None):
             except ValueError as error:
                 abort(400, str(error))
     return (kind, text_value(value.get('title'), 160, required=True), content,
-            status if kind == 'project' else 'active', int(pinned), category, rich, folder, int(top))
+            status if kind == 'project' else 'active', int(pinned), category, rich, folder, int(top),
+            optional_day(value.get('due_day')) if kind == 'project' else '')
 
 
 def insert_entry(db, item_id, value):
     return db.execute(f'''INSERT INTO workspace_entries (id,{ENTRY_FIELDS},updated)
-                          VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING''',
+                          VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING''',
                       (item_id, *entry_values(db, value), time.time()))
 
 
@@ -411,7 +545,7 @@ def workspace_entries():
         rows = db.execute('SELECT * FROM workspace_entries WHERE removed IS NULL ORDER BY pinned DESC, updated DESC')
         trash = db.execute("SELECT * FROM workspace_entries WHERE kind='note' AND removed IS NOT NULL ORDER BY removed DESC")
         folders = db.execute('SELECT * FROM note_folders ORDER BY name, id')
-        return jsonify(project_links=project_links(db), entries=[dict(row) for row in rows], note_folders=[dict(row) for row in folders],
+        return jsonify(project_links=project_links(db), project_stages=project_stages(db), entries=[dict(row) for row in rows], note_folders=[dict(row) for row in folders],
                        trashed_notes=[dict(row) for row in trash])
 
 
@@ -443,7 +577,7 @@ def change_entry(item_id):
             abort(409, '另一台设备更新了这条内容，请保留草稿后重新打开。')
         updated = time.time()
         db.execute('''UPDATE workspace_entries SET kind=?,title=?,content=?,status=?,pinned=?,
-                      category=?,content_rich=?,note_folder=?,note_top=?,updated=? WHERE id=?''',
+                      category=?,content_rich=?,note_folder=?,note_top=?,due_day=?,updated=? WHERE id=?''',
                    (*entry_values(db, value, row), updated, item_id))
         return jsonify(updated=updated, entry=dict(read_entry(db, item_id)))
 
@@ -575,6 +709,7 @@ def export_workspace():
         ]
         data['weather'] = [dict(row) for row in db.execute('SELECT * FROM planner_journal_weather ORDER BY day')]
         data['project_links'] = project_links(db)
+        data['project_stages'] = project_stages(db)
         data['bookmark_folders'] = [dict(r) for r in db.execute('SELECT * FROM bookmark_folders')]
         data['bookmarks'] = [dict(r) for r in db.execute(
             'SELECT * FROM bookmarks WHERE removed IS NULL ORDER BY position IS NULL,position,updated DESC')]
@@ -601,7 +736,7 @@ def import_workspace():
     if data.get('format') != 'personal-workstation' or data.get('version') not in (1, 2):
         abort(400, '请选择工作站导出的 JSON 文件')
     groups = {key: data.get(key, []) for key in ('agenda', 'entries', 'journal', 'weather', 'note_folders',
-        'bookmark_folders', 'bookmarks', 'bookmark_projects', 'project_links')}
+        'bookmark_folders', 'bookmarks', 'bookmark_projects', 'project_links', 'project_stages')}
     for rows in groups.values():
         if not isinstance(rows, list) or len(rows) > 10000 or not all(isinstance(row, dict) for row in rows):
             abort(400, '导入文件中有无效或过多的记录')
@@ -618,9 +753,9 @@ def import_workspace():
             ).fetchone():
                 row = {**row, 'file_id': None}
             values = agenda_values(db, row)
-            completion = day_value(row.get('completed_day') or row['day']) if values[5] else None
-            added += db.execute('''INSERT INTO agenda(id,kind,title,day,at_time,detail,completed,file_id,updated,important,completed_day)
-                                  VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING''',
+            completion = day_value(row.get('completed_day') or row.get('day') or workspace_today()) if values[5] else None
+            added += db.execute('''INSERT INTO agenda(id,kind,title,day,at_time,detail,completed,file_id,updated,important,due_day,completed_day)
+                                  VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING''',
                                 (item_id, *values, completion)).rowcount
         folder_ids = {}
         for row in groups['note_folders']:
@@ -657,8 +792,27 @@ def import_workspace():
                     abort(400, str(error))
                 added += 1
         added += bookmarks.import_library(db, groups, import_id)
+        for row in groups['project_stages']:
+            project, stage_id = import_id(row.get('project')), import_id(row.get('id'))
+            rank = row.get('rank', 0)
+            if type(rank) is not int or not 0 <= rank < 2**31:
+                abort(400, '分组顺序无效')
+            added += db.execute("""INSERT INTO project_stages(id,project,title,kind,due_day,done,rank)
+                SELECT id_stage, id, ?, ?, ?, ?, ? FROM workspace_entries JOIN (SELECT ? AS id_stage)
+                WHERE id=? AND kind='project' AND removed IS NULL ON CONFLICT(id) DO NOTHING""",
+                (*stage_values(row), rank, stage_id, project)).rowcount
         for row in groups['project_links']:
-            added += link_project(db, import_id(row.get('project')), row.get('kind'), import_id(row.get('target')))
+            project, kind, task = import_id(row.get('project')), row.get('kind'), import_id(row.get('target'))
+            created = link_project(db, project, kind, task)
+            if created and kind == 'task' and row.get('stage'):
+                set_project_stage(db, project, task, import_id(row['stage']))
+            added += created
+        for row in groups['entries']:
+            if row.get('kind') == 'project' and row.get('next_task'):
+                project, task = import_id(row.get('id')), import_id(row['next_task'])
+                db.execute("""UPDATE workspace_entries SET next_task=? WHERE id=? AND next_task IS NULL
+                    AND EXISTS(SELECT 1 FROM project_tasks WHERE project=? AND target=?)""",
+                    (task, project, project, task))
         skipped = sum(map(len, groups.values())) - added
         if note:
             imported_note = db.execute(

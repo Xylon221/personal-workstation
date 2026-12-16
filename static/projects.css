@@ -1,0 +1,32 @@
+.project-toolbar h1 {flex:1;min-width:0;white-space:nowrap}
+.project-toolbar #add-project {background:var(--button-fill);color:var(--on-accent)}
+.project-filters {display:flex;gap:3px;padding:3px;border:1px solid var(--glass-edge);border-radius:12px;background:var(--glass)}
+.project-filters .text-button {white-space:nowrap;padding-inline:9px;font-weight:550;color:var(--muted)}
+.project-filters [aria-pressed=true] {background:var(--selection);color:var(--action-ink)}
+#project-list {align-content:start}
+#project-list .work-row {min-height:47px}
+.project-deadline {flex:none;font-size:12px;color:var(--subtle);font-variant-numeric:tabular-nums}
+.project-deadline.is-late {color:var(--error)}
+#active-projects .project-deadline {font-size:11px}
+.hub-next {padding:8px 10px;border:1px solid var(--glass-edge);border-radius:15px;background:var(--selection);margin-block:8px}
+.hub-task {display:flex;align-items:center;min-width:0;gap:6px;border-top:1px solid var(--line)}
+.hub-task:first-of-type {border-top-color:transparent}
+.hub-task .agenda-label {flex:1;min-width:0;text-align:left;padding-block:8px;display:grid}
+.hub-task :is(strong,small) {overflow-wrap:anywhere}
+.hub-task small,.hub-muted {color:var(--muted);font-size:12px}
+.hub-task.completed strong {text-decoration:line-through;color:var(--muted)}
+.hub-group .dialog-heading {justify-content:space-between}
+.hub-actions,.hub-stage-head {display:flex;align-items:center;gap:4px}
+.hub-stage {border-top:1px solid var(--line)}
+.hub-stage-head h4 {flex:1;font-weight:600;min-width:0;overflow-wrap:anywhere}
+.hub-stage-head .icon-button[aria-pressed=true] {color:var(--success);background:var(--success-fill)}
+.hub-completed,.hub-resources {padding-block:6px}
+.hub-resources {border-top:1px solid var(--line)}
+.hub-completed summary,.hub-resources summary,.hub-more summary {cursor:pointer;padding:6px;color:var(--subtle);font-weight:550}
+.hub-resources > summary {font-size:16px;color:var(--ink)}
+#form-dialog .agenda-field-pair {grid-template-columns:repeat(auto-fit,minmax(min(100%,112px),1fr))}
+@media (max-width:540px) {
+  .project-toolbar {flex-wrap:wrap;gap:5px}
+  .project-filters .text-button {padding-inline:6px;font-size:12px}
+  .project-deadline {font-size:11px}
+}
