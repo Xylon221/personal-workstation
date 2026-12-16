@@ -1025,6 +1025,7 @@ for (const [label,keys] of [
   ["保存笔记、每日记录或速记",[platformKey,"S"]],
   ["云文件 · 聚焦文件后快览",["Space"]],
   ["网站收藏 · 粘贴网址后回车收藏",[platformKey,"V"]],
+  ["网站搜索 · 选择并打开",["↑","↓","Enter"]],
   ["关闭弹窗",["Esc"]]
 ]) {
   const row = el("div","shortcut-row");

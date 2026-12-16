@@ -184,3 +184,14 @@
   .bookmark-results-header {z-index:4}
   .bookmark-views .icon-button {min-width:30px}
 }
+
+#bookmark-quickbar {container:quicklinks / inline-size;gap:8px}
+#bookmark-quick-links {flex:1;gap:6px;align-items:center}
+#bookmark-quick-links .bookmark-quick-link {min-height:29px;border-radius:30px;padding:3px 9px 3px 4px;gap:5px}
+#bookmark-quick-links .bookmark-mark {width:22px;height:22px;border-radius:50%}
+#bookmark-quick-links .bookmark-quick-link strong {font-weight:520}
+@container quicklinks (width < 925px) {
+  #bookmark-quick-links .bookmark-item-label {display:none}
+  #bookmark-quick-links .bookmark-quick-link {padding:3px}
+  #bookmark-quick-links {gap:clamp(4px,1.6cqw,16px)}
+}

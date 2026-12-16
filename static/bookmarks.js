@@ -2,6 +2,7 @@
 
 const bookmarkResults = $("#bookmark-results-list");
 const bookmarkQuery = $("#bookmark-query");
+let bookmarkCursor=0;
 const bookmarkSort = $("#bookmark-sort");
 const bookmarkNavigation = $("#bookmark-folders");
 const bookmarkDashboard = $("#bookmark-quick-links");
@@ -357,9 +358,12 @@ function renderBookmarkResults() {
   $("#bookmark-result-count").textContent = bookmarkLoaded ? rows.length + " 个网站" : "";
   if (bookmarkSort) bookmarkSort.hidden = bookmarkScope === "pinned" && !query;
   if (!bookmarkLoaded) return;
+  bookmarkCursor=0;
+  bookmarkQuery.removeAttribute("aria-activedescendant");
   if (rows.length) {
     bookmarkResults.replaceChildren(...rows.slice(0, bookmarkVisibleLimit)
       .map(item => bookmarkRow(item, bookmarkScope === "pinned" && !query, query)));
+    if (query && !bookmarkBatchMode) focusBookmarkResult(0);
     if (rows.length > bookmarkVisibleLimit) {
       const more = el("button", "button secondary bookmark-show-more", "显示更多（剩余 " + (rows.length - bookmarkVisibleLimit) + " 个）");
       more.type = "button";
@@ -383,6 +387,7 @@ function bookmarkRow(item, reorder, query = "") {
   const selected = bookmarkSelected.has(item.id);
   const row = el("div", "bookmark-row" + (selected ? " is-selected" : ""));
   row.dataset.bookmarkId = item.id;
+  row.id="bookmark-row-"+item.id;
   if (bookmarkBatchMode) {
     const check = el("input", "bookmark-select-check");
     check.type = "checkbox";
@@ -459,7 +464,9 @@ function renderBookmarkDashboard() {
   bookmarkDashboard.replaceChildren(...items.map(item => {
     const tile = el("div", "bookmark-quick-tile");
     tile.dataset.bookmarkId = item.id;
-    tile.append(bookmarkAnchor(item, "bookmark-quick-link"));
+    const link=bookmarkAnchor(item,"bookmark-quick-link");
+    link.setAttribute("aria-label",item.title);
+    tile.append(link);
     installBookmarkDrag(tile, item.id, true);
     return tile;
   }));
@@ -529,11 +536,12 @@ function editBookmark(existing = null, initial = {}) {
   const folder = bookmarkFolder(bookmarkScope);
   openForm(existing ? "编辑网站" : "添加链接", "", [
     { name: "url", label: "网址", value: existing?.url || initial.url, maxLength: 2048 },
-    { name: "title", label: "名称（留空自动取域名）", value: existing?.title || initial.title, maxLength: 120, required: false },
+    { name: "title", label: "名称（留空自动命名）", value: existing?.title || initial.title, maxLength: 120, required: false },
     { name: "folder", label: "收藏夹", value: existing ? existing.folder || "" : folder?.id || "",
       options: [{ value: "", label: "未分组" }, ...bookmarkLibrary.folders.map(item => ({ value: item.id, label: item.name }))] },
     { name: "note", label: "备注（选填）", type: "textarea", value: existing?.note || "", maxLength: 400, required: false }
   ], async value => {
+    if (!value.title.trim()) value.title=bookmarkSuggestion(value.url);
     const changes = existing ? { expected: existing.updated } : { pinned: bookmarkScope === "pinned" };
     await api("/bookmarks" + (existing ? "/" + existing.id : ""), {
       method: existing ? "PATCH" : "POST", body: { ...value, ...changes }
@@ -541,6 +549,10 @@ function editBookmark(existing = null, initial = {}) {
     await reloadBookmarks();
     toast(existing ? "收藏已更新" : "已添加网站");
   }, "保存");
+  const urlField=$("#dialog-field-url"), titleField=$("#dialog-field-title");
+  const suggest=()=>{ titleField.placeholder=bookmarkSuggestion(urlField.value); };
+  urlField.addEventListener("input",suggest);
+  suggest();
   if (!existing) return;
   $("#dialog-fields").append(iconButton("trash", "删除网站收藏", async event => {
     const button = event.currentTarget;
@@ -655,16 +667,66 @@ function openProjectBookmarks(project) {
   void reloadBookmarks(true);
 }
 
-// Global Ctrl+V on Bookmarks page prefills quick-add when pasting a URL
-document.addEventListener("paste", event => {
-  if (activePage !== "bookmarks" || $("#workspace").hidden || $("dialog[open]")) return;
-  const active = document.activeElement;
-  if (active && (active.isContentEditable || active.closest("input, textarea, select"))) return;
-  const text = event.clipboardData?.getData("text/plain")?.trim();
-  if (!text || text.includes("\n") || !/^https?:\/\/\S+/i.test(text)) return;
+// A suggestion is derived locally from the address without requesting the page.
+function pastedAddress(value) {
+  const raw=value.trim();
+  if (!raw || raw.length>2048 || /[\s\\]/.test(raw)) return null;
+  const explicit=/^https?:\/\//i.test(raw);
+  const url=safeBookmarkAddress(explicit?raw:"https://"+raw.replace(/^\/\//,""));
+  if (!url || (!explicit && !/^[^.]+(?:\.[^.]+)*\.(?:[a-z]{2,}|\d+|xn--[\w-]+)$/i.test(url.hostname))) return null;
+  return url;
+}
+function bookmarkSuggestion(text) {
+  const url=pastedAddress(text);
+  if(!url)return "";
+  const host=url.hostname.replace(/^www\./,"");
+  const [a,b,c]=url.pathname.split("/").filter(Boolean);
+  if(host==="github.com")return (b?a+"/"+b.replace(/\.git$/,""):a?"GitHub · "+a:"GitHub").slice(0,120);
+  if(host==="arxiv.org" && ["abs","pdf","html"].includes(a) && b)
+    return ("arXiv · "+[b,c].filter(Boolean).join("/").replace(/\.pdf$/i,"")).slice(0,120);
+  if(/(^|\.)zhihu\.com$/.test(host))return b?"知乎 · "+b.slice(0,100):"知乎";
+  if(/(^|\.)bilibili\.com$/.test(host))return b?"哔哩哔哩 · "+b.slice(0,100):"哔哩哔哩";
+  const names={"chatgpt.com":"ChatGPT","claude.ai":"Claude","chat.deepseek.com":"DeepSeek","gemini.google.com":"Gemini",
+    "notebooklm.google.com":"NotebookLM","overleaf.com":"Overleaf","cn.overleaf.com":"Overleaf","scholar.google.com":"Google Scholar",
+    "arxiv.org":"arXiv","ieeexplore.ieee.org":"IEEE Xplore","leetcode.cn":"LeetCode","docs.amd.com":"AMD 文档"};
+  return (Object.hasOwn(names,host)?names[host]:host).slice(0,120);
+}
+
+document.addEventListener("paste",event=>{
+  if (activePage!=="bookmarks" || $("#workspace").hidden || $("dialog[open]") || bookmarkBatchMode) return;
+  const target=document.activeElement;
+  if (target?.isContentEditable || target?.closest("input,textarea,select")) return;
+  const text=event.clipboardData?.getData("text/plain")?.trim();
+  if (!text || !pastedAddress(text)) return;
   event.preventDefault();
   editBookmark(null,{url:text});
   $("#dialog-field-title").focus();
+});
+
+function focusBookmarkResult(index,scroll=false){
+  const rows=$$(".bookmark-row",bookmarkResults);
+  if(!rows.length)return;
+  bookmarkCursor=Math.max(0,Math.min(index,rows.length-1));
+  $(".is-current",bookmarkResults)?.classList.remove("is-current");
+  const current=rows[bookmarkCursor];
+  current.classList.add("is-current");
+  bookmarkQuery.setAttribute("aria-activedescendant",current.id);
+  if(scroll)current.scrollIntoView({block:"nearest"});
+}
+bookmarkQuery.addEventListener("keydown",event=>{
+  if(event.isComposing || event.keyCode===229 || bookmarkBatchMode || !bookmarkQuery.value.trim() ||
+    !["ArrowDown","ArrowUp","Enter"].includes(event.key))return;
+  event.preventDefault();
+  if(event.key==="Enter"){
+    if(!event.repeat)$(".is-current a",bookmarkResults)?.click();
+    return;
+  }
+  const index=bookmarkCursor+(event.key==="ArrowDown"?1:-1);
+  if(index===bookmarkVisibleLimit && $(".bookmark-show-more",bookmarkResults)){
+    bookmarkVisibleLimit+=80;
+    renderBookmarkResults();
+  }
+  focusBookmarkResult(index,true);
 });
 
 // Batch actions
@@ -711,15 +773,18 @@ bookmarkSort?.addEventListener("change", () => {
   bookmarkSortBy = bookmarkSort.value;
   workspacePreferences.set("bookmarkSort", bookmarkSortBy);
   bookmarkVisibleLimit = 80;
+  bookmarkResults.scrollTop=0;
   renderBookmarkResults();
 });
 bookmarkQuery.addEventListener("input", event => {
   if (event.isComposing) return;
   bookmarkVisibleLimit = 80;
+  bookmarkResults.scrollTop=0;
   renderBookmarkResults();
 });
 bookmarkQuery.addEventListener("compositionend", () => {
   bookmarkVisibleLimit = 80;
+  bookmarkResults.scrollTop=0;
   renderBookmarkResults();
 });
 projectBookmarkQuery.addEventListener("input", event => { if (!event.isComposing) renderProjectBookmarkPicker(); });
