@@ -80,10 +80,7 @@
     overflow:auto; overscroll-behavior:contain; min-height:0; scrollbar-width:thin;
   }
   #main-content #project-list { grid-template-rows:none; }
-  #main-content :is(.files-toolbar,.bookmark-results-header,.bookmark-quick-add,.bookmark-direct,.calendar-controls) {flex:none}
-  #main-content .bookmark-direct { flex-wrap:nowrap; overflow:auto; margin:0; scrollbar-width:thin; }
-  #main-content .bookmark-direct > * { flex:none; }
-  #main-content .bookmark-quick-add { flex-wrap:wrap; }
+  #main-content :is(.files-toolbar,.bookmark-results-header,.calendar-controls) {flex:none}
   #main-content :is(.cloud-layout,.bookmark-library) { grid-template-columns:clamp(170px,17vw,242px) minmax(0,1fr); }
   #main-content #main-nav {display:block}
   #main-content .file-card {scroll-margin-top:8px}

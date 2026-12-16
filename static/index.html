@@ -11,26 +11,27 @@
 <link rel="manifest" href="/static/manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="工作站">
-<script src="/static/preferences.js?v=6.5"></script>
-<link rel="stylesheet" href="/static/style.css?v=6.5">
-<link rel="stylesheet" href="/static/landscape.css?v=6.5">
-<link rel="stylesheet" href="/static/journal.css?v=6.5">
-<link rel="stylesheet" href="/static/workspace.css?v=6.5">
-<link rel="stylesheet" href="/static/apps.css?v=6.5">
-<link rel="stylesheet" href="/static/notes.css?v=6.5">
-<link rel="stylesheet" href="/static/bookmarks.css?v=6.5">
-<link rel="stylesheet" href="/static/desktop.css?v=6.5">
-<script src="/static/app.js?v=6.5" defer></script>
-<script src="/static/desk.js?v=6.5" defer></script>
-<script src="/static/journal-weather.js?v=6.5" defer></script>
-<script src="/static/journal.js?v=6.5" defer></script>
-<script src="/static/wallpapers.js?v=6.5" defer></script>
-<script src="/static/workspace.js?v=6.5" defer></script>
-<script src="/static/notes.js?v=6.5" defer></script>
-<script src="/static/bookmarks.js?v=6.5" defer></script>
-<script src="/static/projects.js?v=6.5" defer></script>
-<script src="/static/inscriptions.js?v=6.5" defer></script>
-<script src="/static/portal.js?v=6.5" defer></script>
+<script src="/static/preferences.js?v=6.6"></script>
+<link rel="stylesheet" href="/static/style.css?v=6.6">
+<link rel="stylesheet" href="/static/landscape.css?v=6.6">
+<link rel="stylesheet" href="/static/journal.css?v=6.6">
+<link rel="stylesheet" href="/static/workspace.css?v=6.6">
+<link rel="stylesheet" href="/static/apps.css?v=6.6">
+<link rel="stylesheet" href="/static/notes.css?v=6.6">
+<link rel="stylesheet" href="/static/bookmarks.css?v=6.6">
+<link rel="stylesheet" href="/static/desktop.css?v=6.6">
+<script src="/static/app.js?v=6.6" defer></script>
+<script src="/static/desk.js?v=6.6" defer></script>
+<script src="/static/journal-weather.js?v=6.6" defer></script>
+<script src="/static/journal.js?v=6.6" defer></script>
+<script src="/static/wallpapers.js?v=6.6" defer></script>
+<script src="/static/workspace.js?v=6.6" defer></script>
+<script src="/static/notes.js?v=6.6" defer></script>
+<script src="/static/site-marks.js?v=6.6" defer></script>
+<script src="/static/bookmarks.js?v=6.6" defer></script>
+<script src="/static/projects.js?v=6.6" defer></script>
+<script src="/static/inscriptions.js?v=6.6" defer></script>
+<script src="/static/portal.js?v=6.6" defer></script>
 </head>
 <body>
 <main id="portal-view" class="portal scenic-surface" aria-labelledby="portal-title" hidden>
@@ -308,16 +309,7 @@
       </div>
     </section>
     <section id="bookmarks-view" aria-labelledby="bookmarks-title" hidden>
-      <header class="page-hero bookmark-heading">
-        <h1 id="bookmarks-title" tabindex="-1">网站收藏</h1>
-        <div class="hero-actions">
-          <button type="button" id="bookmark-batch-toggle" class="button secondary" aria-pressed="false"><span data-icon="check-square"></span><span>批量整理</span></button>
-          <a id="export-bookmarks" class="button secondary" href="/api/bookmarks/export" download><span data-icon="download"></span>导出书签</a>
-          <button type="button" id="import-bookmarks" class="button secondary"><span data-icon="upload"></span>导入书签</button>
-          <button type="button" id="add-bookmark" class="button primary"><span data-icon="plus"></span>添加链接</button>
-        </div>
-      </header>
-      <nav class="bookmark-direct glass-controls" aria-label="高频直达" id="bookmark-direct" hidden></nav>
+      <h1 class="sr-only" id="bookmarks-title" tabindex="-1">网站收藏</h1>
       <div class="bookmark-library">
         <aside class="bookmark-rail panel glass-controls" aria-label="收藏夹">
           <div class="bookmark-rail-head"><h2>收藏夹</h2><button type="button" id="add-bookmark-folder" class="icon-button" aria-label="新建收藏夹" title="新建收藏夹"><span data-icon="plus"></span></button></div>
@@ -327,21 +319,26 @@
           <header class="bookmark-results-header glass-controls">
             <div><h2 id="bookmark-scope-name">全部网站</h2><span id="bookmark-result-count"></span><button type="button" id="bookmark-folder-settings" class="icon-button" aria-label="收藏夹设置" hidden><span data-icon="more"></span></button></div>
             <div class="bookmark-tools">
-              <select id="bookmark-sort" aria-label="排序方式" title="排序方式">
-                <option value="recent">最近添加</option>
-                <option value="visits">最常访问</option>
-                <option value="title">名称排序</option>
-                <option value="domain">按域名</option>
-              </select>
-              <label class="search-box"><span data-icon="search"></span><input id="bookmark-query" type="search" placeholder="搜索名称、网址或备注…" aria-label="搜索网站收藏名称、网址或备注" maxlength="160"></label>
+              <label class="search-box"><span data-icon="search"></span><input id="bookmark-query" type="search" placeholder="搜索网站" aria-label="搜索网站、网址或备注" maxlength="160"></label>
+              <div class="bookmark-views" role="group" aria-label="显示方式">
+                <button class="icon-button" data-library-view="grid" title="宫格视图" aria-label="宫格视图"><span data-icon="grid"></span></button>
+                <button class="icon-button" data-library-view="list" title="列表视图" aria-label="列表视图"><span data-icon="list"></span></button>
+              </div>
+              <button id="add-bookmark" class="icon-button" aria-label="添加网站" title="添加网站"><span data-icon="plus"></span></button>
+              <details id="bookmark-more">
+                <summary class="icon-button" title="更多与排序" aria-label="更多与排序"><span data-icon="more"></span></summary>
+                <div class="library-menu">
+                  <select id="bookmark-sort" aria-label="排序方式">
+                    <option value="recent">最近添加</option><option value="visits">最常访问</option>
+                    <option value="title">名称排序</option><option value="domain">按域名</option>
+                  </select>
+                  <button id="bookmark-batch-toggle" aria-pressed="false"><span data-icon="check-square"></span>批量整理</button>
+                  <button id="import-bookmarks"><span data-icon="upload"></span>导入书签</button>
+                  <a id="export-bookmarks" href="/api/bookmarks/export" download><span data-icon="download"></span>导出书签</a>
+                </div>
+              </details>
             </div>
           </header>
-          <form class="bookmark-quick-add" id="bookmark-quick-add">
-            <span class="bookmark-quick-add-icon" data-icon="link"></span>
-            <input type="text" name="url" class="bookmark-quick-url" placeholder="粘贴网址回车快速收藏（如 github.com/…），支持直接 Ctrl+V" aria-label="快速输入网址" maxlength="2048" autocomplete="off">
-            <input type="text" name="title" class="bookmark-quick-title" placeholder="名称（选填）" aria-label="网站名称（选填）" maxlength="120" autocomplete="off">
-            <button type="submit" class="button secondary bookmark-quick-submit"><span data-icon="plus"></span>收藏</button>
-          </form>
           <div class="bookmark-batch-bar" id="bookmark-batch-bar" hidden>
             <span id="bookmark-batch-count">已选 0 个网站</span>
             <div class="bookmark-batch-actions">
