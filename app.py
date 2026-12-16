@@ -531,10 +531,10 @@ def pulse():
             pin_rows = db.execute(
                 "SELECT id, position FROM bookmarks WHERE removed IS NULL AND position IS NOT NULL ORDER BY position, id"
             ).fetchall()
-            bf_rows = db.execute("SELECT id, name FROM bookmark_folders ORDER BY id").fetchall()
+            bf_rows = db.execute("SELECT id,name,rank,symbol,color FROM bookmark_folders ORDER BY id").fetchall()
             bp_row = db.execute("SELECT COUNT(*) FROM bookmark_projects").fetchone()
             bm_sig = hashlib.blake2b(
-                f"{tuple(bm_row)}|{[(r[0], r[1]) for r in pin_rows]}|{[(r[0], r[1]) for r in bf_rows]}|{tuple(bp_row)}".encode(),
+                f"{tuple(bm_row)}|{[(r[0], r[1]) for r in pin_rows]}|{[tuple(r) for r in bf_rows]}|{tuple(bp_row)}".encode(),
                 digest_size=8,
             ).hexdigest()
 

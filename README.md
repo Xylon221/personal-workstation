@@ -26,3 +26,11 @@ Run `./deploy.sh` on the server to validate syntax, sync code to `/opt/personal-
 Run `sudo bash deploy/install-snapshot.sh` on the server after deployment to install or update the timer and take a snapshot. Check `systemctl list-timers workstation-snapshot.timer` and `journalctl -u workstation-snapshot.service`.
 The timer runs daily at 03:00 Asia/Shanghai. Each account keeps 14 daily SQLite copies and three weekly archives under `/var/backups/workstation-snapshots`. The job checks SQLite integrity and matches archived file sizes against the database. These are local copies on the same server.
 The JSON export includes bookmark folders, bookmarks and project links. It accepts v1 and v2 imports, but does not carry cloud file bytes. Use a full archive when the original files and their versions are needed.
+
+## Bookmarks in v6.6–v6.8
+
+Switch between tiles and a compact list in the library. The more menu contains sorting, multiselect and HTML import/export. Paste an address outside a text field, or search and use the arrow keys and Enter. Folder order supports drag and drop or Alt + Up/Down. Edit a folder or site to customize its icon and color.
+
+Project link management can hide an unpinned reference from navigation. Restoring its visibility or removing its last project makes it visible again. Trash retains links and project references until explicitly purged. JSON backup includes folder order, icon choices, active sites and their associations.
+
+The site artwork in `static/site-marks.js` uses selected vector paths from [Simple Icons 13.21.0](https://github.com/simple-icons/simple-icons/tree/13.21.0) and locally defined symbols. The CC0 license is bundled in `static/simple-icons-LICENSE.txt`. The application does not request favicons or page titles from external services.

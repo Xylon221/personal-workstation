@@ -27,6 +27,65 @@ def ensure_columns(db):
     if 'last_opened' not in cols:
         db.execute('ALTER TABLE bookmarks ADD COLUMN last_opened REAL')
 
+    for table in ('bookmarks', 'bookmark_folders'):
+        names = {row['name'] for row in db.execute(f'PRAGMA table_info({table})')}
+        for key in ('symbol', 'color'):
+            if key not in names:
+                db.execute(f"ALTER TABLE {table} ADD COLUMN {key} TEXT NOT NULL DEFAULT ''")
+        if table == 'bookmark_folders' and 'rank' not in names:
+            db.execute('ALTER TABLE bookmark_folders ADD COLUMN rank INTEGER')
+        if table == 'bookmarks' and 'project_only' not in names:
+            db.execute('ALTER TABLE bookmarks ADD COLUMN project_only INTEGER NOT NULL DEFAULT 0')
+
+
+FOLDER_ORDER = 'rank IS NULL,rank,name,id'
+SYMBOLS = ('', 'graduation', 'chip', 'spark', 'campus', 'coffee', 'folder', 'code', 'book', 'calendar',
+           'desk', 'mail', 'cloud', 'network', 'orbit', 'play', 'flag', 'card', 'pulse', 'grid', 'bookmark')
+COLORS = ('', 'blue', 'purple', 'green', 'orange', 'pink', 'teal', 'slate')
+
+
+def save_appearance(db, table, key, value):
+    if 'symbol' in value or 'color' in value:
+        symbol, color = value.get('symbol', ''), value.get('color', '')
+        if symbol not in SYMBOLS or color not in COLORS:
+            abort(400, '请选择有效的图标与颜色')
+        db.execute(f'UPDATE {table} SET symbol=?,color=? WHERE id=?', (symbol, color, key))
+    if table == 'bookmarks' and 'project_only' in value:
+        private = value['project_only']
+        if private not in (0, 1):
+            abort(400, '显示范围无效')
+        db.execute('UPDATE bookmarks SET project_only=? WHERE id=?', (int(private), key))
+
+
+@bookmarks.put('/folder-order')
+def folder_order():
+    value = data()
+    order = value.get('order')
+    if not isinstance(order, list) or not all(isinstance(key, str) for key in order):
+        abort(400, '请检查收藏夹顺序')
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        current = [r[0] for r in db.execute('SELECT id FROM bookmark_folders ORDER BY ' + FOLDER_ORDER)]
+        if value.get('expected') != current or sorted(order) != sorted(current):
+            abort(409, '收藏夹已变更，请重试')
+        db.executemany('UPDATE bookmark_folders SET rank=? WHERE id=?', enumerate(order, 1))
+    return jsonify(ok=True)
+
+
+@bookmarks.post('/trash/purge')
+def purge_trash():
+    rows = data().get('items')
+    if not isinstance(rows, list) or not rows or not all(isinstance(r, dict) and
+            isinstance(r.get('id'), str) and type(r.get('removed')) in (int, float) for r in rows):
+        abort(400, '请选择回收站中的收藏')
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        affected = db.executemany('DELETE FROM bookmarks WHERE id=? AND removed=?',
+                                  [(r['id'], r['removed']) for r in rows]).rowcount
+        if affected != len(rows):
+            abort(409, '回收站已变更，请刷新后重试')
+    return jsonify(count=affected)
+
 
 def initialize(db):
     db.executescript('''
@@ -178,7 +237,8 @@ def library():
     with database() as db:
         db.execute('BEGIN')
         links = [dict(row) for row in db.execute('SELECT * FROM bookmarks WHERE removed IS NULL ORDER BY updated DESC,id')]
-        folders = [dict(row) for row in db.execute('SELECT * FROM bookmark_folders ORDER BY name,id')]
+        folders = [dict(row) for row in db.execute('SELECT * FROM bookmark_folders ORDER BY ' + FOLDER_ORDER)]
+        trash = [dict(row) for row in db.execute("SELECT * FROM bookmarks WHERE removed IS NOT NULL ORDER BY removed DESC")]
         references = [dict(row) for row in db.execute('''
             SELECT r.project,r.bookmark FROM bookmark_projects r
             JOIN bookmarks b ON b.id=r.bookmark
@@ -186,7 +246,7 @@ def library():
             WHERE b.removed IS NULL AND p.removed IS NULL AND p.kind='project'
             ORDER BY r.project,r.bookmark
         ''')]
-    return jsonify(links=links, folders=folders, references=references)
+    return jsonify(links=links, folders=folders, references=references, trash=trash)
 
 
 @bookmarks.post('')
@@ -206,6 +266,7 @@ def add_link():
         else:
             db.execute('INSERT INTO bookmarks(id,title,url,folder,position,note,updated) VALUES (?,?,?,?,?,?,?)',
                        (item_id, *values))
+        save_appearance(db, 'bookmarks', item_id, value)
         return jsonify(link=dict(read_link(db, item_id))), 201
 
 
@@ -221,6 +282,7 @@ def edit_link(item_id):
         if db.execute('SELECT 1 FROM bookmarks WHERE url=? AND id<>?', (values[1], item_id)).fetchone():
             abort(409, '这个网址已经收藏')
         db.execute('UPDATE bookmarks SET title=?,url=?,folder=?,position=?,note=?,updated=? WHERE id=?', (*values, item_id))
+        save_appearance(db, 'bookmarks', item_id, value)
         return jsonify(link=dict(read_link(db, item_id)))
 
 
@@ -240,7 +302,7 @@ def batch_links():
     value = data()
     action = value.get('action')
     ids = value.get('ids')
-    if action not in ('move', 'delete', 'restore'):
+    if action not in ('move', 'delete', 'restore', 'pin', 'unpin'):
         abort(400, '批量操作无效')
     if not isinstance(ids, list) or not 1 <= len(ids) <= BATCH_LIMIT or not all(isinstance(i, str) and i for i in ids):
         abort(400, '请选择要操作的网站')
@@ -249,7 +311,17 @@ def batch_links():
     affected = []
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
-        if action == 'move':
+        if action in ('pin', 'unpin'):
+            for key in unique_ids:
+                current = read_link(db, key)
+                if (current['position'] is not None) == (action == 'pin'):
+                    continue
+                position = append_position(db) if action == 'pin' else None
+                if action == 'pin' and position is None:
+                    abort(409, f'工作台最多置顶 {MAX_PINS} 个网站，请减少选择')
+                db.execute("UPDATE bookmarks SET position=?,updated=? WHERE id=?", (position, now, key))
+                affected.append(key)
+        elif action == 'move':
             folder = check_folder(db, value.get('folder'))
             for item_id in unique_ids:
                 if db.execute('UPDATE bookmarks SET folder=?, updated=? WHERE id=? AND removed IS NULL',
@@ -361,8 +433,9 @@ def add_folder():
     name = label(data().get('name'), 100)
     with database() as db:
         folder = uuid.uuid4().hex
-        if not db.execute('INSERT OR IGNORE INTO bookmark_folders VALUES (?,?)', (folder, name)).rowcount:
+        if not db.execute('INSERT OR IGNORE INTO bookmark_folders(id,name) VALUES (?,?)', (folder, name)).rowcount:
             abort(409, '已经有同名收藏夹')
+        save_appearance(db, 'bookmark_folders', folder, data())
     return jsonify(id=folder, name=name), 201
 
 
@@ -375,6 +448,7 @@ def rename_folder(folder_id):
             abort(409, '已经有同名收藏夹')
         if not db.execute('UPDATE bookmark_folders SET name=? WHERE id=?', (name, folder_id)).rowcount:
             abort(404, '找不到这个收藏夹')
+        save_appearance(db, 'bookmark_folders', folder_id, data())
     return jsonify(ok=True)
 
 
@@ -469,7 +543,7 @@ def import_links():
                 continue
             folder_id = None
             if folder:
-                db.execute('INSERT OR IGNORE INTO bookmark_folders VALUES (?,?)', (uuid.uuid4().hex, folder))
+                db.execute('INSERT OR IGNORE INTO bookmark_folders(id,name) VALUES (?,?)', (uuid.uuid4().hex, folder))
                 folder_id = db.execute('SELECT id FROM bookmark_folders WHERE name=?', (folder,)).fetchone()[0]
             db.execute('INSERT INTO bookmarks(id,title,url,folder,updated) VALUES (?,?,?,?,?)',
                        (uuid.uuid4().hex, title or urlsplit(url).hostname, url, folder_id, time.time()))
@@ -488,7 +562,11 @@ def import_library(db, groups, valid_id):
             folders[key] = same[0]
         else:
             target = uuid.uuid4().hex if db.execute('SELECT 1 FROM bookmark_folders WHERE id=?', (key,)).fetchone() else key
-            db.execute('INSERT INTO bookmark_folders VALUES (?,?)', (target, name))
+            db.execute('INSERT INTO bookmark_folders(id,name) VALUES (?,?)', (target, name))
+            save_appearance(db, 'bookmark_folders', target, row)
+            rank = row.get('rank')
+            if type(rank) is int and 0 <= rank < 2**63:
+                db.execute('UPDATE bookmark_folders SET rank=? WHERE id=?', (rank, target))
             folders[key] = target
             added += 1
     for row in groups['bookmarks']:
@@ -508,6 +586,7 @@ def import_library(db, groups, valid_id):
             abort(400, '网站访问记录格式错误')
         db.execute('''INSERT INTO bookmarks(id,title,url,folder,position,note,visits,last_opened,updated)
                       VALUES(?,?,?,?,?,?,?,?,?)''', (key,title,url,folder,position,note,visits,opened,updated))
+        save_appearance(db, 'bookmarks', key, row)
         links[key] = key
         added += 1
     for row in groups['bookmark_projects']:

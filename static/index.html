@@ -11,27 +11,27 @@
 <link rel="manifest" href="/static/manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="工作站">
-<script src="/static/preferences.js?v=6.7"></script>
-<link rel="stylesheet" href="/static/style.css?v=6.7">
-<link rel="stylesheet" href="/static/landscape.css?v=6.7">
-<link rel="stylesheet" href="/static/journal.css?v=6.7">
-<link rel="stylesheet" href="/static/workspace.css?v=6.7">
-<link rel="stylesheet" href="/static/apps.css?v=6.7">
-<link rel="stylesheet" href="/static/notes.css?v=6.7">
-<link rel="stylesheet" href="/static/bookmarks.css?v=6.7">
-<link rel="stylesheet" href="/static/desktop.css?v=6.7">
-<script src="/static/app.js?v=6.7" defer></script>
-<script src="/static/desk.js?v=6.7" defer></script>
-<script src="/static/journal-weather.js?v=6.7" defer></script>
-<script src="/static/journal.js?v=6.7" defer></script>
-<script src="/static/wallpapers.js?v=6.7" defer></script>
-<script src="/static/workspace.js?v=6.7" defer></script>
-<script src="/static/notes.js?v=6.7" defer></script>
-<script src="/static/site-marks.js?v=6.7" defer></script>
-<script src="/static/bookmarks.js?v=6.7" defer></script>
-<script src="/static/projects.js?v=6.7" defer></script>
-<script src="/static/inscriptions.js?v=6.7" defer></script>
-<script src="/static/portal.js?v=6.7" defer></script>
+<script src="/static/preferences.js?v=6.8"></script>
+<link rel="stylesheet" href="/static/style.css?v=6.8">
+<link rel="stylesheet" href="/static/landscape.css?v=6.8">
+<link rel="stylesheet" href="/static/journal.css?v=6.8">
+<link rel="stylesheet" href="/static/workspace.css?v=6.8">
+<link rel="stylesheet" href="/static/apps.css?v=6.8">
+<link rel="stylesheet" href="/static/notes.css?v=6.8">
+<link rel="stylesheet" href="/static/bookmarks.css?v=6.8">
+<link rel="stylesheet" href="/static/desktop.css?v=6.8">
+<script src="/static/app.js?v=6.8" defer></script>
+<script src="/static/desk.js?v=6.8" defer></script>
+<script src="/static/journal-weather.js?v=6.8" defer></script>
+<script src="/static/journal.js?v=6.8" defer></script>
+<script src="/static/wallpapers.js?v=6.8" defer></script>
+<script src="/static/workspace.js?v=6.8" defer></script>
+<script src="/static/notes.js?v=6.8" defer></script>
+<script src="/static/site-marks.js?v=6.8" defer></script>
+<script src="/static/bookmarks.js?v=6.8" defer></script>
+<script src="/static/projects.js?v=6.8" defer></script>
+<script src="/static/inscriptions.js?v=6.8" defer></script>
+<script src="/static/portal.js?v=6.8" defer></script>
 </head>
 <body>
 <main id="portal-view" class="portal scenic-surface" aria-labelledby="portal-title" hidden>
@@ -324,12 +324,13 @@
                 <button class="icon-button" data-library-view="grid" title="宫格视图" aria-label="宫格视图"><span data-icon="grid"></span></button>
                 <button class="icon-button" data-library-view="list" title="列表视图" aria-label="列表视图"><span data-icon="list"></span></button>
               </div>
+              <button id="empty-bookmark-trash" class="text-button destructive" hidden>清空回收站</button>
               <button id="add-bookmark" class="icon-button" aria-label="添加网站" title="添加网站"><span data-icon="plus"></span></button>
               <details id="bookmark-more">
                 <summary class="icon-button" title="更多与排序" aria-label="更多与排序"><span data-icon="more"></span></summary>
                 <div class="library-menu">
                   <select id="bookmark-sort" aria-label="排序方式">
-                    <option value="recent">最近添加</option><option value="visits">最常访问</option>
+                    <option value="library">置顶与收藏夹</option><option value="recent">最近添加</option><option value="visits">最常访问</option>
                     <option value="title">名称排序</option><option value="domain">按域名</option>
                   </select>
                   <button id="bookmark-batch-toggle" aria-pressed="false"><span data-icon="check-square"></span>批量整理</button>
@@ -343,6 +344,8 @@
             <span id="bookmark-batch-count">已选 0 个网站</span>
             <div class="bookmark-batch-actions">
               <button type="button" class="button secondary" id="bookmark-batch-all">全选当前</button>
+              <button class="button secondary" id="bookmark-batch-pin" disabled>置顶</button>
+              <button class="button secondary" id="bookmark-batch-unpin" disabled>取消置顶</button>
               <button type="button" class="button secondary" id="bookmark-batch-move" disabled><span data-icon="folder"></span>移动到</button>
               <button type="button" class="button secondary destructive" id="bookmark-batch-delete" disabled><span data-icon="trash"></span>删除</button>
               <button type="button" class="button primary" id="bookmark-batch-done">完成</button>

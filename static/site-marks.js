@@ -57,7 +57,7 @@ const siteThemes = [
   ["mail.cqu.edu.cn","mail","#1566bc"],["pay.cqu.edu.cn","card","#cc8433"],["my.cqu.edu.cn","calendar","#067f82"],
   ["graduate.cqu.edu.cn","flag","#c75248"],["mis.cqu.edu.cn","graduation","#8e43b7"],["i.cqu.edu.cn","grid","#2c8aab"],
   ["cqu.edu.cn","campus","#235694"],["amd.com xilinx.com","amd","#cb242b"],["nvidia.com","nvidia","#619813"],
-  ["verilator.org","pulse","#146ab2"],["verificationacademy.com","chip","#028687"],["edaplayground.com","play","#4872cb"],
+  ["verilator.org veripool.org","pulse","#146ab2"],["verificationacademy.com","chip","#028687"],["edaplayground.com","play","#4872cb"],
   ["chipverify.com","chip","#8551c8"],["cocotb.org","code","#d06028"],["doulos.com","book","#ad3e55"],
   ["accellera.org","layers","#1e5287"],["01xz.net","pulse","#167f68"],["oscc.cc","chip","#cf4148"],
   ["leetcode.cn leetcode.com","leetcode","#e18a0c"],["programmercarl.com","code","#3774d6"],["stackoverflow.com","stackoverflow","#ec7612"],

@@ -37,15 +37,15 @@ const projectBookmarkQuery = $("#project-bookmark-query");
 const projectBookmarkList = $("#project-bookmark-list");
 const bookmarkCollator = new Intl.Collator("zh-CN",{numeric:true});
 const bookmarkDragType = "application/x-workstation-bookmark";
-let bookmarkLibrary = {links:[],folders:[],references:[]};
+let bookmarkLibrary = {links:[],folders:[],references:[],trash:[]};
 let bookmarkSignature = "";
 let bookmarkRequest = 0;
 let bookmarkInFlight = null;
 let bookmarkLastFetched = 0;
 let bookmarkLoaded = false;
 let bookmarkScope = workspacePreferences.get("bookmarkScope","all");
-let bookmarkSortBy = workspacePreferences.get("bookmarkSort","recent");
-if (!["recent","visits","title","domain"].includes(bookmarkSortBy)) bookmarkSortBy = "recent";
+let bookmarkSortBy = workspacePreferences.get("bookmarkSort","library");
+if (!["library","recent","visits","title","domain"].includes(bookmarkSortBy)) bookmarkSortBy = "recent";
 if (bookmarkSort) bookmarkSort.value = bookmarkSortBy;
 let bookmarkReorderBusy = false;
 let bookmarkDragging = null;
@@ -126,7 +126,7 @@ async function reloadBookmarks(quiet=false) {
       bookmarkLibrary = result;
       bookmarkLoaded = true;
       bookmarkLastFetched = Date.now();
-      if (!["all","pinned","ungrouped"].includes(bookmarkScope) && !bookmarkFolder(bookmarkScope)) setBookmarkScope("all");
+      if (!["all","pinned","ungrouped","trash"].includes(bookmarkScope) && !bookmarkFolder(bookmarkScope)) setBookmarkScope("all");
       const validIds = new Set(bookmarkLibrary.links.map(l => l.id));
       for (const id of [...bookmarkSelected]) if (!validIds.has(id)) bookmarkSelected.delete(id);
       const signature = JSON.stringify(result);
@@ -156,6 +156,7 @@ function setBookmarkScope(scope) {
 }
 
 function chooseBookmarkScope(scope) {
+  if (scope==="trash") bookmarkBatchMode=false;
   setBookmarkScope(scope);
   bookmarkResults.scrollTop=0;
   bookmarkQuery.value = "";
@@ -198,11 +199,18 @@ function installFolderDropTarget(button, folderId, folderName) {
   });
 }
 
+// Orphaned references and pinned sites always remain reachable from the library.
+function navigationLinks(){
+  const linked=new Set(bookmarkLibrary.references.map(r=>r.bookmark));
+  return bookmarkLibrary.links.filter(item=>!item.project_only || item.position!==null || !linked.has(item.id));
+}
+
 function renderBookmarkNavigation() {
+  const links=navigationLinks();
   const counts = new Map();
   let ungroupedCount = 0;
   let pinnedCount = 0;
-  for (const link of bookmarkLibrary.links) {
+  for (const link of links) {
     if (link.position !== null) pinnedCount++;
     if (link.folder) counts.set(link.folder, (counts.get(link.folder) || 0) + 1);
     else ungroupedCount++;
@@ -219,20 +227,22 @@ function renderBookmarkNavigation() {
     return button;
   }
   nodes.push(
-    makeNavItem("all", "全部网站", "bookmark", bookmarkLibrary.links.length),
+    makeNavItem("all", "全部网站", "bookmark", links.length),
     makeNavItem("pinned", "工作台置顶", "pin", pinnedCount)
   );
   if (ungroupedCount || bookmarkScope==="ungrouped") nodes.push(makeNavItem("ungrouped","未分组","layers",ungroupedCount,""));
-  const sortedFolders = [...bookmarkLibrary.folders].sort((a,b) => bookmarkCollator.compare(a.name, b.name));
+  const sortedFolders=bookmarkLibrary.folders;
   if (sortedFolders.length) {
     nodes.push(el("div", "bookmark-nav-divider"));
     for (const folder of sortedFolders) {
       const [symbol,color]=folderTheme(folder);
       const node=makeNavItem(folder.id,folder.name,symbol,counts.get(folder.id)||0,folder.id);
       node.style.setProperty("--folder-tone",color);
+      enableFolderOrder(node,folder.id);
       nodes.push(node);
     }
   }
+  nodes.push(makeNavItem("trash","回收站","trash",bookmarkLibrary.trash.length));
   bookmarkNavigation.replaceChildren(...nodes);
 }
 
@@ -247,7 +257,11 @@ function matchingBookmarks(links, query) {
 function sortBookmarks(links) {
   if (bookmarkScope === "pinned" && !bookmarkQuery.value.trim()) return links;
   const copy = [...links];
-  if (bookmarkSortBy === "visits") {
+  if (bookmarkSortBy==="library") {
+    const ranks=new Map(bookmarkLibrary.folders.map((f,i)=>[f.id,i]));
+    const byFolder=item=>ranks.get(item.folder) ?? ranks.size;
+    copy.sort((a,b)=>(a.position??Infinity)-(b.position??Infinity) || byFolder(a)-byFolder(b) || bookmarkCollator.compare(a.title,b.title));
+  } else if (bookmarkSortBy === "visits") {
     copy.sort((a, b) => (b.visits || 0) - (a.visits || 0) || (b.last_opened || 0) - (a.last_opened || 0) || b.updated - a.updated);
   } else if (bookmarkSortBy === "title") {
     copy.sort((a, b) => bookmarkCollator.compare(a.title, b.title));
@@ -263,9 +277,11 @@ function sortBookmarks(links) {
 function currentScopeRows() {
   const folder = bookmarkFolder(bookmarkScope);
   const query = bookmarkQuery.value.trim();
-  const links = bookmarkScope === "pinned" ? pinnedBookmarks() :
-    bookmarkScope === "ungrouped" ? bookmarkLibrary.links.filter(item => !item.folder) :
-    folder ? bookmarkLibrary.links.filter(item => item.folder === folder.id) : bookmarkLibrary.links;
+  if (bookmarkScope==="trash") return matchingBookmarks(bookmarkLibrary.trash,query);
+  const available=navigationLinks();
+  const links = bookmarkScope==="pinned" ? pinnedBookmarks() :
+    bookmarkScope==="ungrouped" ? available.filter(item=>!item.folder) :
+    folder ? available.filter(item=>item.folder===folder.id) : available;
   return sortBookmarks(matchingBookmarks(links, query));
 }
 
@@ -275,6 +291,7 @@ function updateBatchUI() {
   bookmarkBatchToggle?.setAttribute("aria-pressed", String(bookmarkBatchMode));
   const count = bookmarkSelected.size;
   bookmarkBatchCount.textContent = "已选 " + count + " 个网站";
+  $("#bookmark-batch-pin").disabled=$("#bookmark-batch-unpin").disabled=count===0;
   bookmarkBatchMove.disabled = count === 0;
   bookmarkBatchDelete.disabled = count === 0;
 }
@@ -337,6 +354,11 @@ function openBookmarkContextMenu(item, contextEvent) {
     await api("/bookmarks/" + item.id, { method: "PATCH", body: { pinned: item.position === null, expected: item.updated } });
     await reloadBookmarks();
   });
+  if (bookmarkScope==="pinned" && !bookmarkQuery.value.trim() && bookmarkView==="grid") {
+    const order=pinnedBookmarks(), index=order.findIndex(site=>site.id===item.id);
+    if(index>0)add("前移一位","left",()=>movePinnedBookmark(item.id,order[index-1].id,false));
+    if(index+1<order.length)add("后移一位","right",()=>movePinnedBookmark(item.id,order[index+1].id,true));
+  }
   add("移动到收藏夹", "folder", () => openBookmarkMoveDialog([item.id]));
   add("编辑网站", "edit", () => editBookmark(item));
   add("删除收藏", "trash", () => deleteBookmarkItem(item), true);
@@ -352,7 +374,11 @@ function renderBookmarkResults() {
   const folder = bookmarkFolder(bookmarkScope);
   const query = bookmarkQuery.value.trim();
   const rows = currentScopeRows();
-  $("#bookmark-scope-name").textContent = folder?.name ||
+  const trash=bookmarkScope==="trash";
+  $("#empty-bookmark-trash").hidden=!trash || !bookmarkLibrary.trash.length || Boolean(query);
+  $("#add-bookmark").hidden=$("#bookmark-more").hidden=$(".bookmark-views").hidden=trash;
+  bookmarkResults.dataset.view=trash?"list":bookmarkView;
+  $("#bookmark-scope-name").textContent = trash?"回收站":folder?.name ||
     (bookmarkScope === "pinned" ? "工作台置顶" : bookmarkScope === "ungrouped" ? "未分组" : "全部网站");
   $("#bookmark-folder-settings").hidden = !folder;
   $("#bookmark-result-count").textContent = bookmarkLoaded ? rows.length + " 个网站" : "";
@@ -362,8 +388,8 @@ function renderBookmarkResults() {
   bookmarkQuery.removeAttribute("aria-activedescendant");
   if (rows.length) {
     bookmarkResults.replaceChildren(...rows.slice(0, bookmarkVisibleLimit)
-      .map(item => bookmarkRow(item, bookmarkScope === "pinned" && !query, query)));
-    if (query && !bookmarkBatchMode) focusBookmarkResult(0);
+      .map(item => trash ? trashRow(item) : bookmarkRow(item, bookmarkScope === "pinned" && !query, query)));
+    if (query && !bookmarkBatchMode && !trash) focusBookmarkResult(0);
     if (rows.length > bookmarkVisibleLimit) {
       const more = el("button", "button secondary bookmark-show-more", "显示更多（剩余 " + (rows.length - bookmarkVisibleLimit) + " 个）");
       more.type = "button";
@@ -371,14 +397,14 @@ function renderBookmarkResults() {
         const next = rows[bookmarkVisibleLimit].id;
         bookmarkVisibleLimit += 80;
         renderBookmarkResults();
-        $("[data-bookmark-id='" + next + "'] a", bookmarkResults)?.focus();
+        $("[data-bookmark-id='" + next + "'] :is(a,button)", bookmarkResults)?.focus();
       });
       bookmarkResults.append(more);
     }
     return;
   }
   const empty = query ? "没有匹配的网站" :
-    bookmarkScope === "pinned" ? "还没有置顶网站" :
+    trash ? "回收站为空" : bookmarkScope === "pinned" ? "还没有置顶网站" :
     bookmarkScope === "ungrouped" ? "所有网站都已整理到收藏夹" : "还没有收藏网站，点击 ＋ 或直接粘贴网址";
   bookmarkResults.replaceChildren(el("p", "bookmark-empty", empty));
 }
@@ -549,6 +575,7 @@ function editBookmark(existing = null, initial = {}) {
     await reloadBookmarks();
     toast(existing ? "收藏已更新" : "已添加网站");
   }, "保存");
+  appearanceEditor(existing);
   const urlField=$("#dialog-field-url"), titleField=$("#dialog-field-title");
   const suggest=()=>{ titleField.placeholder=bookmarkSuggestion(urlField.value); };
   urlField.addEventListener("input",suggest);
@@ -578,6 +605,7 @@ function editBookmarkFolder(folder = null) {
       await reloadBookmarks();
       toast(folder ? "收藏夹已更新" : "已新建收藏夹");
     }, "保存");
+  appearanceEditor(folder);
   if (!folder) return;
   $("#dialog-fields").append(iconButton("trash", "删除收藏夹", async event => {
     if (!window.confirm("删除这个收藏夹？其中的网站将移到「未分组」。")) return;
@@ -644,7 +672,20 @@ function renderProjectBookmarkPicker() {
     });
     button.dataset.bookmarkReference = item.id;
     button.setAttribute("aria-pressed", String(linked));
-    row.append(bookmarkAnchor(item, "bookmark-row-link", true), button);
+    row.append(bookmarkAnchor(item,"bookmark-row-link",true));
+    if(linked && item.position===null){
+      const scope=el("button","text-button",item.project_only?"也在收藏页显示":"仅在项目显示");
+      scope.onclick=async()=>{
+        scope.disabled=true;
+        try{
+          await api("/bookmarks/"+item.id,{method:"PATCH",body:{expected:item.updated,project_only:!item.project_only}});
+          await reloadBookmarks();
+        }catch(error){toast(error.message);}
+        finally{scope.disabled=false;}
+      };
+      row.append(scope);
+    }
+    row.append(button);
     return row;
   });
   if (matches.length > 100) rows.push(emptyLine("搜索名称或网址可继续查找"));
@@ -693,7 +734,7 @@ function bookmarkSuggestion(text) {
 }
 
 document.addEventListener("paste",event=>{
-  if (activePage!=="bookmarks" || $("#workspace").hidden || $("dialog[open]") || bookmarkBatchMode) return;
+  if (bookmarkScope==="trash" || activePage!=="bookmarks" || $("#workspace").hidden || $("dialog[open]") || bookmarkBatchMode) return;
   const target=document.activeElement;
   if (target?.isContentEditable || target?.closest("input,textarea,select")) return;
   const text=event.clipboardData?.getData("text/plain")?.trim();
@@ -714,7 +755,7 @@ function focusBookmarkResult(index,scroll=false){
   if(scroll)current.scrollIntoView({block:"nearest"});
 }
 bookmarkQuery.addEventListener("keydown",event=>{
-  if(event.isComposing || event.keyCode===229 || bookmarkBatchMode || !bookmarkQuery.value.trim() ||
+  if(event.isComposing || event.keyCode===229 || bookmarkScope==="trash" || bookmarkBatchMode || !bookmarkQuery.value.trim() ||
     !["ArrowDown","ArrowUp","Enter"].includes(event.key))return;
   event.preventDefault();
   if(event.key==="Enter"){
@@ -815,6 +856,7 @@ bookmarkImport.addEventListener("change", async () => {
 
 document.addEventListener("workspace:page", event => {
   if (event.detail.page === "bookmarks") {
+    setBookmarkView(workspacePreferences.get("bookmarkView","grid")==="list"?"list":"grid");
     renderBookmarkNavigation();
     if (bookmarkLoaded) renderBookmarkResults();
     else if (!bookmarkResults.childElementCount) bookmarkResults.append(el("div", "work-skeleton"));
@@ -824,10 +866,12 @@ document.addEventListener("workspace:page", event => {
   }
 });
 document.addEventListener("workspace:reset", () => {
+  bookmarkMenu.open=false;
+  bookmarkScope="all";
   bookmarkRequest++;
   bookmarkInFlight = null;
   bookmarkLastFetched = 0;
-  bookmarkLibrary = { links: [], folders: [], references: [] };
+  bookmarkLibrary = { links: [], folders: [], references: [], trash: [] };
   bookmarkSignature = "";
   bookmarkLoaded = false;
   bookmarkVisibleLimit = 80;
@@ -840,3 +884,122 @@ document.addEventListener("workspace:reset", () => {
   bookmarkResults.replaceChildren();
   renderBookmarkDashboard();
 });
+
+function trashRow(item){
+  const row=el("div","bookmark-row trash-site");
+  row.dataset.bookmarkId=item.id;
+  const label=el("span","bookmark-item-label");
+  label.append(el("strong",null,item.title),el("small",null,safeBookmarkAddress(item.url)?.host || ""));
+  const restore=iconButton("restore","恢复 "+item.title,async()=>{
+    restore.disabled=true;
+    try{
+      await api("/bookmarks/"+item.id+"/restore",{method:"POST"});
+      await reloadBookmarks();
+      toast("已恢复网站");
+    }catch(error){toast(error.message);}
+    finally{restore.disabled=false;}
+  });
+  row.append(bookmarkMark(item),label,restore,iconButton("trash","彻底删除 "+item.title,()=>purgeBookmarks([item]),"icon-button destructive"));
+  return row;
+}
+function purgeBookmarks(items){
+  const selected=items.map(({id,removed})=>({id,removed}));
+  if(!selected.length)return;
+  openForm("彻底删除收藏", (items.length===1?"「"+items[0].title+"」":"回收站中的 "+items.length+" 个网站")+"及其项目关联将永久删除，无法撤销。",[],async()=>{
+    await api("/bookmarks/trash/purge",{method:"POST",body:{items:selected}});
+    await reloadBookmarks();
+    toast("已彻底删除");
+  },"彻底删除",true);
+}
+$("#empty-bookmark-trash").onclick=()=>purgeBookmarks(bookmarkLibrary.trash);
+for(const action of ["pin","unpin"]){
+  const button=$("#bookmark-batch-"+action);
+  button.onclick=async()=>{
+    const ids=[...bookmarkSelected];
+    if(!ids.length)return;
+    button.disabled=true;
+    try{
+      const result=await api("/bookmarks/batch",{method:"POST",body:{action,ids}});
+      bookmarkSelected.clear();
+      await reloadBookmarks();
+      renderBookmarkResults();
+      toast((action==="pin"?"已置顶 ":"已取消置顶 ")+result.count+" 个网站");
+    }catch(error){toast(error.message);}
+    finally{updateBatchUI();}
+  };
+}
+
+async function moveBookmarkFolder(source,target){
+  const expected=bookmarkLibrary.folders.map(f=>f.id);
+  if(!expected.includes(source) || !expected.includes(target) || source===target)return;
+  const order=expected.filter(id=>id!==source);
+  order.splice(expected.indexOf(target),0,source);
+  try{
+    await api("/bookmarks/folder-order",{method:"PUT",body:{order,expected}});
+  }catch(error){toast(error.message);}
+  await reloadBookmarks();
+  $$("[data-bookmark-scope]",bookmarkNavigation).find(button=>button.dataset.bookmarkScope===source)?.focus({preventScroll:true});
+}
+function enableFolderOrder(button,id){
+  const type="application/x-workstation-folder";
+  button.draggable=true;
+  button.title+=" · 拖动或按 Alt + ↑ / ↓ 排序";
+  button.addEventListener("keydown",event=>{
+    if(!event.altKey || !["ArrowUp","ArrowDown"].includes(event.key))return;
+    event.preventDefault();
+    const index=bookmarkLibrary.folders.findIndex(f=>f.id===id);
+    void moveBookmarkFolder(id,bookmarkLibrary.folders[index+(event.key==="ArrowUp"?-1:1)]?.id);
+  });
+  button.addEventListener("dragstart",event=>{
+    event.dataTransfer.setData(type,id);
+    event.dataTransfer.effectAllowed="move";
+  });
+  button.addEventListener("dragover",event=>{
+    if(!event.dataTransfer.types.includes(type))return;
+    event.preventDefault();
+    button.classList.add("folder-drop-target");
+  });
+  button.addEventListener("drop",event=>{
+    if(!event.dataTransfer.types.includes(type))return;
+    event.preventDefault();
+    button.classList.remove("folder-drop-target");
+    void moveBookmarkFolder(event.dataTransfer.getData(type),id);
+  });
+}
+
+function appearanceEditor(item) {
+  const options=el("details","bookmark-design");
+  options.append(el("summary",null,"图标与颜色"));
+  const symbols={"":"自动",graduation:"学术",chip:"芯片",spark:"AI",campus:"学校",coffee:"咖啡",folder:"文件夹",
+    code:"代码",book:"阅读",calendar:"日历",desk:"工位",mail:"邮件",cloud:"云端",network:"网络",orbit:"科学",
+    play:"影音",flag:"旗帜",card:"卡片",pulse:"波形",grid:"应用",bookmark:"书签"};
+  const colors={"":"自动",blue:"蓝",purple:"紫",green:"绿",orange:"橙",pink:"粉",teal:"青",slate:"灰"};
+  for(const [name,choices] of [["symbol",symbols],["color",colors]]){
+    const group=el("div","design-choices");
+    const input=el("input");
+    input.type="hidden";
+    input.name=name;
+    input.value=item?.[name]||"";
+    for(const [value,title] of Object.entries(choices)){
+      const option=el("button","design-choice");
+      option.type="button";
+      option.title=title;
+      option.setAttribute("aria-label",(name==="symbol"?"图标":"颜色")+title);
+      option.setAttribute("aria-pressed",String(input.value===value));
+      if(!value)option.textContent="自动";
+      else if(name==="symbol")option.innerHTML=icon(value);
+      else {
+        const dot=el("span");
+        dot.style.background=markColors[value];
+        option.append(dot);
+      }
+      option.onclick=()=>{
+        input.value=value;
+        for(const b of $$("button",group))b.setAttribute("aria-pressed",String(option===b));
+      };
+      group.append(option);
+    }
+    options.append(input,group);
+  }
+  $("#dialog-fields").append(options);
+}
