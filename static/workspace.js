@@ -52,6 +52,7 @@ function commandPaletteItems() {
     { kind:"command", icon:"moon", title:"切换为深色模式", hint:"立即切换暗黑护眼主题", keywords:"dark black shense 深色 黑暗 夜间 暗黑 主题", shortcut:"", run:()=>{ setWorkspaceTheme("dark"); toast("已切换为深色模式"); } },
     { kind:"command", icon:"cloud-sun", title:"日出日落自动明暗", hint:"根据当地日出日落时间自动切换", keywords:"auto solar sunrise sunset 自动 日出 日落", shortcut:"", run:()=>{ setWorkspaceTheme("auto"); toast("已开启日出日落自动明暗"); } },
     { kind:"command", icon:"sidebar", title:sidebarCompact ? "展开侧边栏" : "折叠侧边栏", hint:"切换桌面端左侧导航宽度", keywords:"sidebar cebianlan 侧边栏 折叠 展开", shortcut:"", run:()=>$("#sidebar-toggle").click() },
+    { kind:"command", icon:"file-text", title:"快捷键与技巧", hint:"查看常用操作", keywords:"? help keys shortcuts 帮助", shortcut:"?", run:showShortcutHelp },
     { kind:"command", icon:"settings", title:"打开设置", hint:"配色、背景风格、工作台布局与备份", keywords:"settings shezhi 设置 外观 备份", shortcut:"", run:()=>$("#work-settings").click() }
   ];
 }
@@ -1009,3 +1010,33 @@ document.addEventListener("keydown",event=>{
 const platformKey = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
 $(".work-search kbd").textContent = platformKey + " K";
 $("#quick-create").title = "快速新建（"+platformKey+" Shift N）";
+
+const shortcutHelp = $("#shortcut-help");
+function showShortcutHelp() {
+  if (!shortcutHelp.open) shortcutHelp.showModal();
+}
+const shiftKeyLabel = platformKey==="⌘" ? "⇧" : "Shift";
+for (const [label,keys] of [
+  ["快捷键与技巧",["?"]],
+  ["搜索或执行命令",[platformKey,"K"]],
+  ["快速新建",[platformKey,shiftKeyLabel,"N"]],
+  ["按侧栏顺序切换页面",[platformKey,shiftKeyLabel,"1–7"]],
+  ["搜索笔记",[platformKey,shiftKeyLabel,"F"]],
+  ["保存笔记、每日记录或速记",[platformKey,"S"]],
+  ["云文件 · 聚焦文件后快览",["Space"]],
+  ["网站收藏 · 粘贴网址后回车收藏",[platformKey,"V"]],
+  ["关闭弹窗",["Esc"]]
+]) {
+  const row = el("div","shortcut-row");
+  row.append(el("span",null,label),...keys.map(key=>el("kbd",null,key)));
+  $("#shortcut-rows").append(row);
+}
+$("#open-shortcuts").onclick = showShortcutHelp;
+$("#close-shortcuts").onclick = ()=>shortcutHelp.close();
+document.addEventListener("keydown",event=>{
+  if (event.defaultPrevented || event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
+      !["?","？"].includes(event.key) || $("#workspace").hidden || $("dialog[open]") ||
+      event.target.isContentEditable || event.target.closest("input,textarea,select,[role=textbox]")) return;
+  event.preventDefault();
+  showShortcutHelp();
+});

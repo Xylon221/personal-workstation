@@ -7,9 +7,10 @@
   const pointer = window.matchMedia("(hover: hover) and (pointer: fine)");
   let dayTimer;
 
-  function updateWallpaper() {
+  document.querySelector("#next-scene").addEventListener("click",()=>updateWallpaper(true));
+  function updateWallpaper(advance = false) {
     clearTimeout(dayTimer);
-    const { day, changed } = applyDailyWallpaper(true);
+    const { day, changed } = applyDailyWallpaper(true, advance);
     if (changed && !motion.matches) {
       for (const surface of surfaces) {
         if (!surface.hidden) surface.dataset.wallpaperChange = "true";

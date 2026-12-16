@@ -11,26 +11,26 @@
 <link rel="manifest" href="/static/manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="工作站">
-<script src="/static/preferences.js?v=6.4"></script>
-<link rel="stylesheet" href="/static/style.css?v=6.4">
-<link rel="stylesheet" href="/static/landscape.css?v=6.4">
-<link rel="stylesheet" href="/static/journal.css?v=6.4">
-<link rel="stylesheet" href="/static/workspace.css?v=6.4">
-<link rel="stylesheet" href="/static/apps.css?v=6.4">
-<link rel="stylesheet" href="/static/notes.css?v=6.4">
-<link rel="stylesheet" href="/static/bookmarks.css?v=6.4">
-<link rel="stylesheet" href="/static/desktop.css?v=6.4">
-<script src="/static/app.js?v=6.4" defer></script>
-<script src="/static/desk.js?v=6.4" defer></script>
-<script src="/static/journal-weather.js?v=6.4" defer></script>
-<script src="/static/journal.js?v=6.4" defer></script>
-<script src="/static/wallpapers.js?v=6.4" defer></script>
-<script src="/static/workspace.js?v=6.4" defer></script>
-<script src="/static/notes.js?v=6.4" defer></script>
-<script src="/static/bookmarks.js?v=6.4" defer></script>
-<script src="/static/projects.js?v=6.4" defer></script>
-<script src="/static/inscriptions.js?v=6.4" defer></script>
-<script src="/static/portal.js?v=6.4" defer></script>
+<script src="/static/preferences.js?v=6.5"></script>
+<link rel="stylesheet" href="/static/style.css?v=6.5">
+<link rel="stylesheet" href="/static/landscape.css?v=6.5">
+<link rel="stylesheet" href="/static/journal.css?v=6.5">
+<link rel="stylesheet" href="/static/workspace.css?v=6.5">
+<link rel="stylesheet" href="/static/apps.css?v=6.5">
+<link rel="stylesheet" href="/static/notes.css?v=6.5">
+<link rel="stylesheet" href="/static/bookmarks.css?v=6.5">
+<link rel="stylesheet" href="/static/desktop.css?v=6.5">
+<script src="/static/app.js?v=6.5" defer></script>
+<script src="/static/desk.js?v=6.5" defer></script>
+<script src="/static/journal-weather.js?v=6.5" defer></script>
+<script src="/static/journal.js?v=6.5" defer></script>
+<script src="/static/wallpapers.js?v=6.5" defer></script>
+<script src="/static/workspace.js?v=6.5" defer></script>
+<script src="/static/notes.js?v=6.5" defer></script>
+<script src="/static/bookmarks.js?v=6.5" defer></script>
+<script src="/static/projects.js?v=6.5" defer></script>
+<script src="/static/inscriptions.js?v=6.5" defer></script>
+<script src="/static/portal.js?v=6.5" defer></script>
 </head>
 <body>
 <main id="portal-view" class="portal scenic-surface" aria-labelledby="portal-title" hidden>
@@ -38,6 +38,10 @@
   <div class="scenic-depth" aria-hidden="true"><div class="scenic-picture"></div><div class="scenic-shade"></div><div class="scenic-air"></div></div>
   <div class="portal-clock"><p id="portal-date"></p><time id="portal-time"></time><span class="portal-clock-face" aria-hidden="true"></span></div>
   <div class="scenic-foreground" aria-hidden="true"></div>
+  <div class="scene-switches" role="group" aria-label="切换风景与诗词">
+    <button id="next-scene" title="换一张风景" aria-label="换一张风景"><span data-icon="image"></span><span>换风景</span></button>
+    <button id="next-verse" title="换一句诗词" aria-label="换一句诗词"><span data-icon="edit"></span><span>换诗词</span></button>
+  </div>
   <div class="portal-stage">
     <div class="portal-content">
       <nav class="portal-links" aria-label="进入工作站">
@@ -424,8 +428,20 @@
     </div>
   </div>
 </dialog>
+<dialog id="shortcut-help" class="form-dialog" aria-labelledby="shortcut-title">
+  <div class="dialog-heading"><h2 id="shortcut-title">快捷键与技巧</h2><button id="close-shortcuts" class="icon-button" aria-label="关闭"><span data-icon="x"></span></button></div>
+  <div class="dialog-body">
+    <div id="shortcut-rows"></div>
+    <div class="shortcut-tips">
+      <h3>快速添加待办</h3>
+      <p>在工作台输入「明天 15:00 组会 !」，按回车可设置日期、时间和重要标记。</p>
+      <h3>用 Markdown 写笔记</h3>
+      <p>行首输入 # 或 - 再按空格可排版。也可以把 .md 文件拖到笔记页导入。</p>
+    </div>
+  </div>
+</dialog>
 <dialog id="work-settings-dialog" class="form-dialog work-settings-dialog" aria-labelledby="settings-heading">
-  <div class="dialog-heading"><h2 id="settings-heading">设置</h2><button class="icon-button" id="close-work-settings" aria-label="关闭"><span data-icon="x"></span></button></div>
+  <div class="dialog-heading"><h2 id="settings-heading">设置</h2><button id="open-shortcuts" class="text-button">快捷键与技巧</button><button class="icon-button" id="close-work-settings" aria-label="关闭"><span data-icon="x"></span></button></div>
   <div class="settings-ui">
   <div class="settings-tabs" role="group" aria-label="设置分类"><button class="text-button" data-settings-tab="appearance" aria-pressed="true">外观</button><button class="text-button" data-settings-tab="layout" aria-pressed="false">工作台</button><button class="text-button" data-settings-tab="data" aria-pressed="false">数据与账号</button></div>
   <div class="settings-grid" data-settings-panel="appearance"><div class="setting-group" data-settings-group="appearance"><h3>外观</h3>

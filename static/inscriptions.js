@@ -587,11 +587,22 @@ const workspaceInscriptions = [
     card.replaceChildren(head, quote, note);
   }
 
+  let manualIndex = 0;
+  document.querySelector("#next-verse").addEventListener("click",()=>{
+    manualIndex = (manualIndex + 1) % workspaceInscriptions.length;
+    const figure = document.querySelector(".portal-inscription");
+    renderInscriptionCard(figure, workspaceInscriptions[manualIndex]);
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      figure.animate([{opacity:.35},{opacity:1}],{duration:260});
+    }
+  });
+
   function updateInscription() {
     clearTimeout(rotationTimer);
     const { slot, item, nextBoundary } = pickCurrentInscription();
     if (slot !== lastSlot) {
       lastSlot = slot;
+      manualIndex = workspaceInscriptions.indexOf(item);
       document.querySelectorAll(".left-inscription").forEach(figure => renderInscriptionCard(figure, item));
     }
     rotationTimer = setTimeout(updateInscription, Math.max(1000, Math.min(nextBoundary - Date.now() + 120, 6 * 3600 * 1000)));

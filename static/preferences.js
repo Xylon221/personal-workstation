@@ -230,9 +230,9 @@ function shuffledWallpaperCycle(cycle) {
   return order;
 }
 
-function applyDailyWallpaper(animate = false) {
+function applyDailyWallpaper(animate = false, advance = false) {
   const day = solarDayKey();
-  if (day === lastDailyWallpaperDay) return { day, changed: false };
+  if (!advance && day === lastDailyWallpaperDay) return { day, changed: false };
   const dayLength = 86_400_000;
   const ordinal = Date.parse(day + "T00:00:00Z") / dayLength;
   const cycle = Math.floor(ordinal / dailyWallpaperScenes.length);
@@ -240,8 +240,9 @@ function applyDailyWallpaper(animate = false) {
   if (order[0] === shuffledWallpaperCycle(cycle - 1).at(-1)) {
     [order[0], order[1]] = [order[1], order[0]];
   }
-  const scene = order[ordinal - cycle * dailyWallpaperScenes.length];
   const root = document.documentElement;
+  const index = advance ? (order.indexOf(root.dataset.wallpaper) + 1) % order.length : ordinal - cycle * order.length;
+  const scene = order[index];
   const desktopUrl = "/static/daily-" + scene + ".webp?v=" + dailyWallpaperVersion;
   const mobileUrl = "/static/daily-" + scene + "-mobile.webp?v=" + dailyWallpaperVersion;
   root.dataset.wallpaper = scene;

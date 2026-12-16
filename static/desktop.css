@@ -154,3 +154,23 @@ dialog.inspector[open], #form-dialog[open]:is(.project-form,.agenda-form) {
 .review-date small {padding:3px 8px;border-radius:10px;background:var(--selection);overflow-wrap:anywhere}
 .review-excerpt {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;font-size:14px;line-height:1.65;color:var(--subtle)}
 @media(max-width:540px){.journal-hero {flex-wrap:wrap}#journal-review {margin-inline:auto}.review-card {padding:14px}}
+
+#open-shortcuts {margin-left:auto}
+#shortcut-help {width:min(490px,94vw)}
+.shortcut-row {display:flex;align-items:center;gap:4px;font-size:14px;min-height:36px;border-bottom:1px solid var(--line)}
+.shortcut-row span {margin-right:auto}
+.shortcut-row kbd {font:500 12px var(--font-display);border:1px solid var(--line);background:var(--control);border-radius:6px;padding:3px 6px}
+.shortcut-tips h3 {font-size:15px;margin:16px 0 5px}
+.shortcut-tips p {font-size:13px;color:var(--subtle);line-height:1.6}
+.scene-switches {position:fixed;z-index:5;bottom:clamp(26px,4.4vh,48px);left:clamp(24px,3.6vw,56px);display:flex;gap:4px}
+.scene-switches button {display:inline-flex;align-items:center;gap:6px;min-height:36px;padding-inline:10px;color:#ffffffde;background:#142a4236;border-radius:30px;font-size:12px;text-shadow:0 1px 4px #001a32}
+.scene-switches button:hover,.scene-switches button:focus-visible {background:#19344885;color:white}
+.scene-switches svg {width:16px;height:16px}
+@media(max-width:1100px) {
+  .scene-switches {top:max(12px,env(safe-area-inset-top));left:12px;bottom:auto}
+  .scene-switches button {min-width:42px;min-height:42px;justify-content:center}
+  .scene-switches button span+span {display:none}
+}
+@media(prefers-reduced-motion:reduce) {
+  dialog.inspector[open],#form-dialog[open]:is(.project-form,.agenda-form) {animation:none}
+}

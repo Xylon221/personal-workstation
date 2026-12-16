@@ -13,3 +13,16 @@ Private personal workstation web application (Flask + SQLite + vanilla HTML/CSS/
 
 ## Deploy
 Run `./deploy.sh` on the server to validate syntax, sync code to `/opt/personal-workstation`, pre-compress static `.gz` assets, run DB migrations, and restart services.
+
+## v5.11 through v6.5
+
+- The desktop shell sizes the seven views to the window. The desk shows complete rows and opens longer lists in a separate dialog. The summary panel remains available in layout settings.
+- Open a project to manage linked tasks, notes, files and bookmarks. Task completion determines the progress bar. Open the journal's monthly review to browse saved dates.
+- Drag Markdown files into Notes to import common blocks. Cloud file selection supports move and trash. Deleting a folder moves its contents to its parent. Editing a readable UTF-8 TXT preview of up to 2 MiB creates a version.
+- Use `?` for shortcuts or open help from Settings. The scenery and verse controls are temporary. The standalone web manifest launches the online desk without caching private files for offline use.
+
+## Scheduled backups
+
+Run `sudo bash deploy/install-snapshot.sh` on the server after deployment to install or update the timer and take a snapshot. Check `systemctl list-timers workstation-snapshot.timer` and `journalctl -u workstation-snapshot.service`.
+The timer runs daily at 03:00 Asia/Shanghai. Each account keeps 14 daily SQLite copies and three weekly archives under `/var/backups/workstation-snapshots`. The job checks SQLite integrity and matches archived file sizes against the database. These are local copies on the same server.
+The JSON export includes bookmark folders, bookmarks and project links. It accepts v1 and v2 imports, but does not carry cloud file bytes. Use a full archive when the original files and their versions are needed.
