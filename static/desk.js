@@ -170,7 +170,6 @@ function resetDesk() {
   $("#reload-note").hidden = true;
   $("#note-status").textContent = "";
   $("#save-note").disabled = true;
-  $("#task-summary").textContent = "";
   for (const id of ["today-tasks", "attention-items", "work-summary"]) {
     $("#"+id).replaceChildren(el("div","work-skeleton"));
   }
@@ -256,7 +255,9 @@ async function refreshJournalDates(days) {
 
 function renderDeskExcerpt(entry) {
   const text = [entry.body,entry.events,entry.reflection,entry.goals,entry.notes,entry.exercise].find(v=>v?.trim());
-  $("#journal-excerpt").textContent = text?.trim().slice(0,140) || "记下今天值得回顾的事。";
+  const excerpt = $("#journal-excerpt");
+  excerpt.textContent = text?.trim().slice(0,140) || "";
+  excerpt.hidden = !text;
   $("#desk-journal-action").title = entry.updated ? "最后编辑 "+versionDate.format(new Date(entry.updated*1000)) : "";
 }
 
@@ -529,11 +530,6 @@ function renderDayDashboard() {
   const todayItems = items.filter(item=>item.day===today);
   const tasks = todayItems.filter(item=>item.kind==="task");
   const incomplete = tasks.filter(item=>!item.completed);
-  const overdue = items.filter(item=>item.kind==="task" && !item.completed && item.day<today).length;
-  const counts = ["今日待办 "+tasks.length];
-  if (todayItems.length>tasks.length) counts.push("日程 "+(todayItems.length-tasks.length));
-  if (overdue) counts.push("另有逾期 "+overdue+" 项");
-  $("#task-summary").textContent = counts.join(" · ");
   const scheduled = todayItems.sort((a,b) => a.completed - b.completed || Number(Boolean(b.important)) - Number(Boolean(a.important)) || a.at_time.localeCompare(b.at_time));
   setDeskPreview("today-tasks",scheduled,(item,expanded)=>
     agendaRow(item,false,expanded ? "today-all" : "today"),"今天还没有安排");
@@ -556,7 +552,7 @@ function renderDayDashboard() {
   setDeskPreview("attention-items",attention,(item,expanded)=>
     agendaRow(item,true,expanded ? "attention-all" : "attention"),"暂无待处理事项");
   const attentionPanel = moduleNodes.get("attention");
-  attentionPanel.dataset.urgent = String(overdue>0);
+  attentionPanel.dataset.urgent = String(overdueTasks.length > 0);
   attentionPanel.classList.toggle("module-empty",!attention.length);
   $("#attention-count").textContent = attention.length || "";
   $(".attention-icon").innerHTML = icon(attention.length ? "flag" : "check");
@@ -867,7 +863,9 @@ const quickNoteDialog = $("#quick-note-dialog");
 const quickNoteDialogInput = $("#quick-note-dialog-text");
 
 function setNoteStatusText(text) {
-  $("#note-status").textContent = text;
+  const status = $("#note-status");
+  status.textContent = text;
+  status.classList.toggle("sr-only",text==="已同步");
   if ($("#quick-note-dialog-status")) $("#quick-note-dialog-status").textContent = text;
 }
 
@@ -1134,6 +1132,7 @@ function journalCityWeather(day) {
 function renderWeatherEmpty() {
   $(".weather-panel").dataset.conditions = "cloudy";
   $("#weather-title").textContent="天气";
+  $("#weather-updated").textContent="";
   $("#choose-city").title="选择天气城市";
   $("#choose-city").setAttribute("aria-label","选择天气城市");
   $("#weather-content").replaceChildren(el("p","weather-empty","选择常用城市，查看当地天气。"));
@@ -1144,48 +1143,100 @@ async function weatherFetch(url) {
   if(!response.ok)throw new Error("天气服务暂时不可用");
   return response.json();
 }
+function forecastIcon(code,isDay) {
+  const symbol = el("span","forecast-symbol");
+  const name = code == null ? "dot" : isDay === 0 && code <= 1 ? "moon" :
+    isDay === 0 && code === 2 ? "cloud" : journalWeatherIcon(code);
+  symbol.innerHTML = icon(name);
+  return symbol;
+}
+
 function renderDeskWeather(city,data,at) {
-  const {current,daily} = data;
+  const {current,daily,hourly} = data;
   const code = current.weather_code;
-  $("#weather-title").textContent=city.name;
+  const content = $("#weather-content");
+  $("#weather-title").textContent = city.name;
+  const updated = $("#weather-updated");
+  updated.textContent = at ? "上次更新 " + new Intl.DateTimeFormat("zh-CN",{
+    timeZone:plannerTimeZone,hour:"2-digit",minute:"2-digit"
+  }).format(at) : "";
   $(".weather-panel").dataset.conditions =
-    current.is_day === 0 ? "night" : code < 2 ? "sun" : code >= 51 ? "rain" : "cloudy";
+    code >= 51 ? "rain" : current.is_day === 0 ? "night" : code < 2 ? "sun" : "cloudy";
+
   const reading = el("div","weather-reading");
   const detail = el("div","weather-detail");
   const conditionLabel = el("strong","weather-condition",condition(code));
-  const symbol = el("span");
-  symbol.innerHTML = icon(journalWeatherIcon(code));
-  conditionLabel.prepend(symbol);
+  conditionLabel.prepend(forecastIcon(code,current.is_day));
   detail.append(conditionLabel,el("span",null,
     "高 " + degrees(daily.temperature_2m_max[0]) + " · 低 " + degrees(daily.temperature_2m_min[0])));
   reading.append(el("strong","temperature",degrees(current.temperature_2m)),detail);
-  const forecast = el("div","weather-forecast");
+
+  const hours = [];
+  const currentHour = hourly?.time?.findIndex(time=>time>=current.time) ?? -1;
+  if (currentHour >= 0) {
+    for (let offset=0; offset<6 && currentHour+offset<hourly.time.length; offset++) {
+      const index = currentHour+offset;
+      hours.push({
+        time:hourly.time[index].slice(11,16),
+        code:hourly.weather_code[index],
+        isDay:hourly.is_day[index],
+        temperature:hourly.temperature_2m[index],
+        rain:hourly.precipitation_probability[index]
+      });
+    }
+  }
+  const rain = hours.map(hour=>hour.rain).filter(Number.isFinite);
+  const metrics = el("dl","weather-metrics");
+  for (const [label,value] of [
+    ["体感",Number.isFinite(current.apparent_temperature) ? degrees(current.apparent_temperature) : ""],
+    ["降水",rain.length ? Math.round(Math.max(...rain))+"%" : ""],
+    ["湿度",Number.isFinite(current.relative_humidity_2m) ? Math.round(current.relative_humidity_2m)+"%" : ""],
+    ["风速",Number.isFinite(current.wind_speed_10m) ? Math.round(current.wind_speed_10m)+" km/h" : ""]
+  ]) {
+    if (!value) continue;
+    const item = el("div","weather-metric");
+    const name = el("dt",null,label);
+    if (label === "降水") {
+      name.setAttribute("aria-label","未来六小时最高降水概率");
+      item.title = "未来六小时最高降水概率";
+    }
+    item.append(name,el("dd",null,value));
+    metrics.append(item);
+  }
+
+  const hourStrip = el("ul","weather-hours");
+  hourStrip.setAttribute("aria-label","逐小时预报");
+  for (const hour of hours) {
+    const cell = el("li","weather-hour");
+    const temperature = degrees(hour.temperature);
+    cell.setAttribute("aria-label",[hour.time,condition(hour.code),temperature,
+      Number.isFinite(hour.rain) ? "降水概率 "+hour.rain+"%" : ""].filter(Boolean).join("，"));
+    cell.title = cell.getAttribute("aria-label");
+    cell.append(el("time",null,hour.time),forecastIcon(hour.code,hour.isDay),el("strong",null,temperature));
+    hourStrip.append(cell);
+  }
+
+  const forecast = el("ul","weather-forecast");
+  forecast.setAttribute("aria-label","未来三天");
   const shortDay = new Intl.DateTimeFormat("zh-CN",{weekday:"short",timeZone:"UTC"});
-  const scaleStart = Math.min(...daily.temperature_2m_min.filter(Number.isFinite));
-  const scaleEnd = Math.max(...daily.temperature_2m_max.filter(Number.isFinite));
-  const scale = Math.max(1,scaleEnd-scaleStart);
   for (let index=1; index<daily.time.length; index++) {
-    const card = el("div","forecast-day");
-    const low = daily.temperature_2m_min[index], high = daily.temperature_2m_max[index];
-    const mark = el("span");
-    mark.innerHTML = icon(journalWeatherIcon(daily.weather_code[index]));
-    mark.setAttribute("role","img");
-    mark.setAttribute("aria-label",condition(daily.weather_code[index]));
-    const temperatures = el("span","forecast-temperatures");
-    const track = el("span","forecast-track");
-    if (Number.isFinite(low) && Number.isFinite(high)) {
-      track.style.setProperty("--from",Math.max(0,(low-scaleStart)*100/scale)+"%");
-      track.style.setProperty("--to",Math.max(0,(scaleEnd-high)*100/scale)+"%");
-    } else track.hidden = true;
-    temperatures.append(el("span",null,degrees(low)),track);
-    card.append(el("span",null,shortDay.format(dayAsDate(daily.time[index]))),mark,temperatures,el("span",null,degrees(high)));
-    forecast.append(card);
+    const cell = el("li","forecast-day");
+    const day = shortDay.format(dayAsDate(daily.time[index]));
+    const high = degrees(daily.temperature_2m_max[index]);
+    const low = degrees(daily.temperature_2m_min[index]);
+    const code = daily.weather_code[index];
+    cell.setAttribute("aria-label",day+"，"+condition(code)+"，高 "+high+"，低 "+low);
+    const temperatures = el("span","forecast-range");
+    temperatures.append(el("span",null,low),el("strong",null,high));
+    cell.append(el("span",null,day),forecastIcon(code),temperatures);
+    forecast.append(cell);
   }
-  $("#weather-content").replaceChildren(reading,forecast);
-  if (at) {
-    const time = new Intl.DateTimeFormat("zh-CN",{timeZone:plannerTimeZone,hour:"2-digit",minute:"2-digit"}).format(at);
-    $("#weather-content").append(el("p","weather-stale","上次更新 " + time));
-  }
+  const conditions = el("div","weather-now");
+  conditions.append(reading);
+  if (metrics.childElementCount) conditions.append(metrics);
+  content.replaceChildren(conditions);
+  if (hours.length) content.append(hourStrip);
+  if (forecast.childElementCount) content.append(forecast);
 }
 async function updateWeather(city) {
   const requestId=++weatherRequest;
@@ -1199,12 +1250,14 @@ async function updateWeather(city) {
   $("#choose-city").title="更换天气城市";
   $("#choose-city").setAttribute("aria-label","更换天气城市");
   $("#weather-title").textContent=city.name;
+  $("#weather-updated").textContent="";
   if (cached) renderDeskWeather(city,cached.data,cached.at);
   else $("#weather-content").replaceChildren(el("p","weather-empty","正在读取天气…"));
   $(".weather-attribution").hidden=false;
   const query=new URLSearchParams({
     latitude:city.lat,longitude:city.lon,timezone:"auto",forecast_days:4,
-    current:"temperature_2m,weather_code,is_day",
+    current:"temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day",
+    hourly:"temperature_2m,precipitation_probability,weather_code,is_day",
     daily:"temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset"
   });
   try {

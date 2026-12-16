@@ -695,7 +695,10 @@ function editDashboardLayout(editing) {
   $(".dash-grid").classList.toggle("layout-editing",editing);
   if ($("#workspace").dataset.focus==="true") applyWorkLayout(getWorkLayout());
   $("#edit-work-layout").setAttribute("aria-pressed",String(editing));
-  $("#layout-edit-label").textContent = editing ? "完成布局" : "编辑布局";
+  const edit = $("#edit-work-layout");
+  edit.title = editing ? "完成布局" : "编辑布局";
+  edit.setAttribute("aria-label",edit.title);
+  edit.innerHTML = icon(editing ? "check" : "sliders");
   for (const [id,node] of moduleNodes) {
     $(".module-controls",node)?.remove();
     if (!editing) continue;
@@ -862,7 +865,11 @@ collapseSidebar.addEventListener("click",()=>{
   updateSidebarToggle();
 });
 updateSidebarToggle();
+const inlineDeskSites = matchMedia("(min-width:1180px) and (min-height:520px)");
 function positionDeskTools() {
+  const quickbar = $("#bookmark-quickbar");
+  if (inlineDeskSites.matches) $(".nav-actions").before(quickbar);
+  else $("#work-layout-empty").before(quickbar);
   const edit = $("#edit-work-layout");
   const date = $("#desk-date");
   if (compactLayout.matches) {
@@ -874,6 +881,7 @@ function positionDeskTools() {
   }
 }
 compactLayout.addEventListener("change",positionDeskTools);
+inlineDeskSites.addEventListener("change",positionDeskTools);
 positionDeskTools();
 const workFocus = $("#work-focus");
 workFocus.addEventListener("click",()=>{
@@ -1008,7 +1016,7 @@ document.addEventListener("keydown",event=>{
   }
 });
 const platformKey = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
-$(".work-search kbd").textContent = platformKey + " K";
+$("#top-search").title = "搜索或命令（" + platformKey + " K）";
 $("#quick-create").title = "快速新建（"+platformKey+" Shift N）";
 
 const shortcutHelp = $("#shortcut-help");

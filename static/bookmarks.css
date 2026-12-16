@@ -182,16 +182,26 @@
   .bookmark-views .icon-button {min-width:30px}
 }
 
-#bookmark-quickbar {container:quicklinks / inline-size;gap:8px}
-#bookmark-quick-links {flex:1;gap:6px;align-items:center}
-#bookmark-quick-links .bookmark-quick-link {min-height:29px;border-radius:30px;padding:3px 9px 3px 4px;gap:5px}
-#bookmark-quick-links .bookmark-mark {width:22px;height:22px;border-radius:50%}
-#bookmark-quick-links .bookmark-quick-link strong {font-weight:520}
-@container quicklinks (width < 925px) {
-  #bookmark-quick-links .bookmark-item-label {display:none}
-  #bookmark-quick-links .bookmark-quick-link {padding:3px}
-  #bookmark-quick-links {gap:clamp(4px,1.6cqw,16px)}
+#bookmark-quickbar {gap:5px;padding:2px 6px}
+#bookmark-quick-title {width:30px;min-width:30px;height:30px;min-height:30px;color:var(--muted)}
+#bookmark-quick-title svg {display:block}
+#bookmark-quick-links {flex:1;gap:4px;align-items:center;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+#bookmark-quick-links .bookmark-quick-link {
+  display:grid;place-items:center;min-width:32px;min-height:32px;padding:2px;
+  border-radius:10px;background:transparent;border-color:transparent;
 }
+#bookmark-quick-links .bookmark-quick-link:is(:hover,:focus-visible) {background:var(--hover);border-color:var(--line)}
+#bookmark-quick-links .bookmark-mark {width:24px;height:24px;border-radius:8px}
+#desk-site-tooltip {
+  position:fixed;inset:auto;margin:0;padding:8px 11px;max-width:min(285px,calc(100vw - 16px));
+  background:var(--raised);color:var(--ink);border:1px solid var(--line);border-radius:11px;
+  box-shadow:0 6px 22px #07172836;pointer-events:none;overflow-wrap:anywhere;
+}
+#desk-site-tooltip strong {display:block;font-size:13px;font-weight:620}
+#desk-site-tooltip span {display:block;font-size:11px;color:var(--muted)}
+.topbar #bookmark-quickbar {margin:0;min-width:0;padding:0;border:0;background:transparent;box-shadow:none;backdrop-filter:none}
+.topbar #bookmark-quickbar #bookmark-quick-title {display:none}
+.workspace:not(:has(#desk-view:not([hidden]))) .topbar #bookmark-quickbar {display:none}
 
 #bookmark-folders {display:flex;flex-direction:column}
 #bookmark-folders .nav-item {flex:none}

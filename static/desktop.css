@@ -49,7 +49,6 @@
   }
 }
 @media (max-width:420px) { #journal-week span {display:none} }
-.dash-grid .weather-content > p:only-child { grid-column: 1/-1; }
 
 /* Desktop shell. Only content panes scroll; phones retain document flow. */
 @media (min-width:768px) and (min-height:520px) {
@@ -170,4 +169,112 @@ dialog.inspector[open], #form-dialog[open]:is(.project-form,.agenda-form) {
 }
 @media(prefers-reduced-motion:reduce) {
   dialog.inspector[open],#form-dialog[open]:is(.project-form,.agenda-form) {animation:none}
+}
+
+#edit-work-layout[aria-pressed=true] {color:var(--action-ink);background:var(--selection)}
+.topbar #edit-work-layout {margin-inline:0}
+#desk-view .notes-action-group .icon-button {width:29px;min-width:29px;height:29px;min-height:29px}
+#desk-view .notes-action-group .icon-button svg {display:inline-block;width:16px;height:16px}
+#desk-view .notes-action-group {gap:3px}
+
+.dash-grid .weather-panel {
+  background-image: linear-gradient(152deg,#142e47a0 0%,#071527e8 72%),var(--weather-scene);
+  color:#f5faff;
+}
+.dash-grid .weather-panel[data-conditions=sun] {
+  background-image: radial-gradient(ellipse at 92% -15%,#ffe0a05e,transparent 53%),
+    linear-gradient(145deg,#2a58758c,#0d243ee8 85%),var(--weather-scene);
+}
+.dash-grid .weather-panel[data-conditions=rain] {
+  background-image: linear-gradient(155deg,#39556cc2,#0b233ce8 82%),var(--weather-scene);
+}
+.dash-grid .weather-panel[data-conditions=night] {
+  background-image: radial-gradient(ellipse at 85% -5%,#637ba15e,transparent 61%),
+    linear-gradient(145deg,#15294694,#060f24f0 88%),var(--weather-scene);
+}
+.dash-grid .weather-head {gap:7px;justify-content:flex-start}
+.weather-head h2 {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.weather-head .weather-button {min-height:27px;height:27px;width:29px;min-width:29px}
+.weather-attribution {font-size:9px;align-self:center;margin:0;color:#e3edf9c9;white-space:nowrap}
+#weather-updated {font-size:10px;color:#e3edf9;white-space:nowrap}
+#weather-updated:empty {display:none}
+.dash-grid .weather-content {flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:clamp(5px,1dvh,13px);min-width:0}
+.weather-now {display:grid;align-items:center;gap:clamp(5px,1dvh,13px)}
+.weather-reading {gap:clamp(8px,1vw,16px);min-width:0}
+.weather-reading .temperature {font-size:clamp(38px,4.4vw,78px);font-weight:375;line-height:.98;letter-spacing:-.065em;font-variant-numeric:tabular-nums}
+.weather-detail {display:grid;gap:3px;font-size:12px;color:#edf4fc}
+.weather-condition {gap:6px;font-size:14px;font-weight:620}
+.forecast-symbol {display:inline-flex}
+.forecast-symbol svg {width:15px;height:15px}
+.weather-condition svg {width:19px;height:19px;color:#cde6ff}
+.weather-metrics,.weather-hours,.weather-forecast {display:grid;margin:0;padding:0;list-style:none;min-width:0}
+.weather-metrics {grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;border-radius:9px;background:#ffffff10;padding:5px 4px}
+.weather-metric {display:grid;justify-items:center;align-content:start;gap:2px;text-align:center;min-width:0;font-variant-numeric:tabular-nums}
+.weather-metric:not(:first-child) {border-inline-start:1px solid #ffffff22}
+.weather-metric dt,.weather-hour time {font-size:10px;color:#d7e5f6;line-height:1.15}
+.weather-metric dd {margin:0;font-size:12px;font-weight:625;line-height:1.1;white-space:nowrap}
+.weather-hours {grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.weather-hour {display:grid;justify-items:center;gap:2px;line-height:1.12}
+.weather-hour strong,.forecast-day strong {font-weight:620}
+.weather-hour strong {font-size:12px}
+.weather-hour .forecast-symbol {color:#cdecff}
+.weather-forecast {grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding-top:5px;border-top:1px solid #ffffff2e}
+.forecast-day {display:flex;align-items:center;justify-content:center;gap:4px;font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:0;color:#e4effc}
+.forecast-day .forecast-symbol {color:#bee5ff}
+.forecast-range {display:flex;gap:4px;color:#c8d9eb}
+.forecast-range strong {color:#fff}
+.weather-empty {margin-block:auto;color:#ddeaf8;font-size:12px}
+.weather-content > .weather-button {align-self:flex-start;min-height:24px;font-size:11px}
+@media (min-width:768px) and (min-height:520px) {
+  .dash-grid .weather-panel .weather-head {margin-bottom:clamp(2px,.6cqh,7px)}
+  .weather-reading .temperature {font-size:clamp(26px,24cqh,82px)}
+  @container card (min-height:260px) {
+    .weather-metrics {padding-block:8px}
+    .weather-metric dt,.weather-hour time,.forecast-day {font-size:12px}
+    .weather-metric dd,.weather-hour strong {font-size:14px}
+    .weather-hour svg {width:19px;height:19px}
+    .weather-condition {font-size:16px}
+  }
+  @container card (max-height:193px) {
+    .dash-grid .weather-content {gap:4px}
+    .weather-now:has(.weather-metrics) {grid-template-columns:minmax(0,1fr) minmax(0,1.22fr);gap:7px}
+    .weather-reading {gap:6px}
+    .weather-reading .temperature {font-size:clamp(25px,min(14cqw,24cqh),43px)}
+    .weather-detail {font-size:10px;gap:1px;white-space:nowrap}
+    .weather-condition {font-size:12px}
+    .weather-condition svg {width:14px;height:14px}
+    .weather-metrics {grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));padding:3px 2px}
+    .weather-metric:nth-child(odd) {border:0}
+    .weather-metric dt {font-size:9px}
+    .weather-metric dd {font-size:11px}
+    .weather-metric {gap:1px}
+    .weather-hour {gap:1px}
+    .weather-hour svg {width:13px;height:13px}
+    .weather-forecast {padding-top:3px}
+  }
+  @container card (max-height:145px) {
+    .dash-grid .weather-content,.weather-now {gap:3px}
+    .weather-metrics {gap:2px}
+    .weather-metric {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;column-gap:2px}
+    .weather-metric dd {font-size:10px}
+    .weather-hour {gap:0}
+    .weather-hour svg {width:11px;height:11px}
+    .weather-hour strong,.forecast-day {font-size:10px}
+    .weather-forecast {padding-top:2px}
+  }
+  @container card (max-width:282px) {
+    .forecast-day {gap:2px}
+    .forecast-day svg {width:12px;height:12px}
+    .forecast-range {gap:2px}
+  }
+  @container card (max-width:238px) {
+    .weather-now:has(.weather-metrics) {grid-template-columns:1fr}
+    .weather-metrics {grid-template-columns:repeat(4,minmax(0,1fr))}
+  }
+  @container card (max-width:226px) {
+    .weather-attribution {font-size:8px}
+    #weather-updated {font-size:8px}
+    .weather-metric dt {font-size:9px}
+    .forecast-day .forecast-symbol {display:none}
+  }
 }

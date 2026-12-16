@@ -484,14 +484,58 @@ function bookmarkRow(item, reorder, query = "") {
   return row;
 }
 
+const deskSiteTooltip = $("#desk-site-tooltip");
+let deskSiteAnchor = null;
+
+function hideDeskSiteTooltip(link = deskSiteAnchor) {
+  if (link !== deskSiteAnchor || !deskSiteAnchor) return;
+  deskSiteTooltip.hidePopover();
+  deskSiteAnchor = null;
+}
+
+function showDeskSiteTooltip(link,item) {
+  if (bookmarkDragging) return;
+  deskSiteAnchor = link;
+  $("strong",deskSiteTooltip).textContent = item.title;
+  $("span",deskSiteTooltip).textContent = safeBookmarkAddress(item.url)?.host || "";
+  deskSiteTooltip.showPopover();
+  const bounds = link.getBoundingClientRect();
+  const width = deskSiteTooltip.offsetWidth;
+  const left = Math.max(8,Math.min(window.innerWidth-width-8,bounds.left+(bounds.width-width)/2));
+  deskSiteTooltip.style.left = left+"px";
+  deskSiteTooltip.style.top = bounds.bottom+8+"px";
+}
+
+bookmarkDashboard.addEventListener("scroll",()=>hideDeskSiteTooltip());
+window.addEventListener("resize",()=>hideDeskSiteTooltip());
+document.addEventListener("workspace:page",()=>hideDeskSiteTooltip());
+document.addEventListener("keydown",event=>{
+  if (event.key==="Escape") hideDeskSiteTooltip();
+});
+
 function renderBookmarkDashboard() {
+  hideDeskSiteTooltip();
   const items = pinnedBookmarks();
   $("#bookmark-quickbar").hidden = !items.length;
   bookmarkDashboard.replaceChildren(...items.map(item => {
     const tile = el("div", "bookmark-quick-tile");
     tile.dataset.bookmarkId = item.id;
     const link=bookmarkAnchor(item,"bookmark-quick-link");
-    link.setAttribute("aria-label",item.title);
+    link.setAttribute("aria-label",item.title + "，" + (safeBookmarkAddress(item.url)?.host || ""));
+    link.removeAttribute("title");
+    $(".bookmark-item-label",link).remove();
+    link.addEventListener("pointerenter",event=>{
+      if (event.pointerType!=="touch") showDeskSiteTooltip(link,item);
+    });
+    link.addEventListener("pointerleave",()=>{
+      if (!link.matches(":focus-visible")) hideDeskSiteTooltip(link);
+    });
+    link.addEventListener("focus",()=>{
+      if (link.matches(":focus-visible")) showDeskSiteTooltip(link,item);
+    });
+    link.addEventListener("blur",()=>hideDeskSiteTooltip(link));
+    link.addEventListener("click",()=>hideDeskSiteTooltip(link));
+    tile.addEventListener("dragstart",()=>hideDeskSiteTooltip(link));
     tile.append(link);
     installBookmarkDrag(tile, item.id, true);
     return tile;

@@ -11,27 +11,27 @@
 <link rel="manifest" href="/static/manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="工作站">
-<script src="/static/preferences.js?v=6.8"></script>
-<link rel="stylesheet" href="/static/style.css?v=6.8">
-<link rel="stylesheet" href="/static/landscape.css?v=6.8">
-<link rel="stylesheet" href="/static/journal.css?v=6.8">
-<link rel="stylesheet" href="/static/workspace.css?v=6.8">
-<link rel="stylesheet" href="/static/apps.css?v=6.8">
-<link rel="stylesheet" href="/static/notes.css?v=6.8">
-<link rel="stylesheet" href="/static/bookmarks.css?v=6.8">
-<link rel="stylesheet" href="/static/desktop.css?v=6.8">
-<script src="/static/app.js?v=6.8" defer></script>
-<script src="/static/desk.js?v=6.8" defer></script>
-<script src="/static/journal-weather.js?v=6.8" defer></script>
-<script src="/static/journal.js?v=6.8" defer></script>
-<script src="/static/wallpapers.js?v=6.8" defer></script>
-<script src="/static/workspace.js?v=6.8" defer></script>
-<script src="/static/notes.js?v=6.8" defer></script>
-<script src="/static/site-marks.js?v=6.8" defer></script>
-<script src="/static/bookmarks.js?v=6.8" defer></script>
-<script src="/static/projects.js?v=6.8" defer></script>
-<script src="/static/inscriptions.js?v=6.8" defer></script>
-<script src="/static/portal.js?v=6.8" defer></script>
+<script src="/static/preferences.js?v=6.9"></script>
+<link rel="stylesheet" href="/static/style.css?v=6.9">
+<link rel="stylesheet" href="/static/landscape.css?v=6.9">
+<link rel="stylesheet" href="/static/journal.css?v=6.9">
+<link rel="stylesheet" href="/static/workspace.css?v=6.9">
+<link rel="stylesheet" href="/static/apps.css?v=6.9">
+<link rel="stylesheet" href="/static/notes.css?v=6.9">
+<link rel="stylesheet" href="/static/bookmarks.css?v=6.9">
+<link rel="stylesheet" href="/static/desktop.css?v=6.9">
+<script src="/static/app.js?v=6.9" defer></script>
+<script src="/static/desk.js?v=6.9" defer></script>
+<script src="/static/journal-weather.js?v=6.9" defer></script>
+<script src="/static/journal.js?v=6.9" defer></script>
+<script src="/static/wallpapers.js?v=6.9" defer></script>
+<script src="/static/workspace.js?v=6.9" defer></script>
+<script src="/static/notes.js?v=6.9" defer></script>
+<script src="/static/site-marks.js?v=6.9" defer></script>
+<script src="/static/bookmarks.js?v=6.9" defer></script>
+<script src="/static/projects.js?v=6.9" defer></script>
+<script src="/static/inscriptions.js?v=6.9" defer></script>
+<script src="/static/portal.js?v=6.9" defer></script>
 </head>
 <body>
 <main id="portal-view" class="portal scenic-surface" aria-labelledby="portal-title" hidden>
@@ -113,7 +113,7 @@
     <div class="topbar-inner">
       <span id="work-context" class="work-context">工作台</span>
       <div class="nav-actions">
-        <button class="button secondary work-search" id="top-search" aria-label="命令面板与全局搜索" title="命令面板与全局搜索"><span data-icon="search"></span><span>搜索或命令</span><kbd>Ctrl K</kbd></button>
+        <button class="icon-button work-search" id="top-search" aria-label="命令面板与全局搜索" title="命令面板与全局搜索"><span data-icon="search"></span></button>
         <button class="icon-button" id="quick-create" aria-label="快速新建" title="快速新建"><span data-icon="plus"></span></button>
         <button class="icon-button" id="work-theme" aria-label="切换明暗模式" title="切换明暗模式"><span data-icon="sun"></span></button>
         <button class="icon-button" id="work-focus" aria-label="专注模式" aria-pressed="false" title="专注模式"><span data-icon="focus"></span></button>
@@ -128,27 +128,28 @@
           <p class="desk-heading-meta"><span id="desk-date"></span></p>
         </div>
         <div class="agenda-create">
-          <button class="button secondary layout-edit" id="edit-work-layout" aria-pressed="false"><span data-icon="sliders"></span><span id="layout-edit-label">编辑布局</span></button>
+          <button class="icon-button layout-edit" id="edit-work-layout" aria-label="编辑布局" title="编辑布局" aria-pressed="false"><span data-icon="sliders"></span></button>
           <button class="button primary" id="hero-add"><span data-icon="plus"></span>新建待办</button>
           <button class="button primary" id="hero-add-more" aria-label="新建日程选项" aria-expanded="false"><span data-icon="down"></span></button>
           <div id="hero-create-menu" class="work-popover" hidden><button class="text-button" id="hero-add-event"><span data-icon="calendar"></span>新建日程</button></div>
         </div>
       </header>
       <p id="planner-warning" class="status-note" role="status" hidden></p>
-      <section class="bookmark-quickbar glass-controls" id="bookmark-quickbar" aria-labelledby="bookmark-quick-title" hidden>
-        <button type="button" class="text-button" id="bookmark-quick-title" data-page="bookmarks"><span data-icon="bookmark"></span>常用网站</button>
+      <section class="bookmark-quickbar glass-controls" id="bookmark-quickbar" aria-label="常用网站" hidden>
+        <button type="button" class="icon-button" id="bookmark-quick-title" data-page="bookmarks" aria-label="打开网站收藏" title="打开网站收藏"><span data-icon="bookmark"></span></button>
         <div id="bookmark-quick-links" class="bookmark-quick-links"></div>
+        <div id="desk-site-tooltip" popover="manual" role="tooltip"><strong></strong><span></span></div>
       </section>
       <div id="work-layout-empty" class="panel empty-state" hidden><button class="button secondary" id="adjust-work-layout"><span data-icon="settings"></span>显示工作台模块</button></div>
       <div class="dash-grid">
         <section class="panel todo-panel" data-module="today" aria-labelledby="todo-title">
-          <div class="panel-heading"><span class="module-icon agenda-icon" data-icon="checklist"></span><div><h2 id="todo-title">今日计划</h2><p id="task-summary"></p></div><button id="today-progress" class="text-button" type="button" title="打开今日小结" hidden></button><button class="text-button" data-page="calendar"><span data-icon="calendar"></span>月历</button></div>
+          <div class="panel-heading"><span class="module-icon agenda-icon" data-icon="checklist"></span><div><h2 id="todo-title">今日计划</h2></div><button id="today-progress" class="text-button" type="button" title="打开今日小结" hidden></button><button class="icon-button" data-page="calendar" aria-label="月历" title="月历"><span data-icon="calendar"></span></button></div>
           <div class="overview-lanes">
             <div class="overview-lane"><h3>今天</h3><div id="today-tasks" class="task-list"><div class="work-skeleton" aria-label="正在读取待办"></div></div><button type="button" class="text-button overview-more" id="today-more" hidden>查看全部</button></div>
             <div class="overview-lane" id="upcoming-details"><h3>接下来<span id="upcoming-count"></span></h3><div id="upcoming-items" class="task-list"></div><button type="button" class="text-button overview-more" id="upcoming-more" hidden>查看全部</button></div>
           </div>
           <form class="dashboard-capture" id="dashboard-capture">
-            <span data-icon="plus"></span><input type="text" name="title" aria-label="快速添加待办" placeholder="添加待办（支持：明天 15:00 组会 !）" maxlength="160" required autocomplete="off">
+            <span data-icon="plus"></span><input type="text" name="title" aria-label="快速添加待办" placeholder="添加待办" maxlength="160" required autocomplete="off">
             <button type="submit" class="icon-button" aria-label="添加待办" title="添加待办"><span data-icon="return"></span></button>
           </form>
           <div id="dashboard-capture-hint" class="capture-hint" hidden aria-live="polite"></div>
@@ -172,27 +173,26 @@
           <div id="work-summary"><div class="work-skeleton" aria-label="正在生成小结"></div></div>
         </section>
         <section class="panel weather-panel" data-module="weather" aria-labelledby="weather-title">
-          <div class="weather-head"><h2 id="weather-title">天气</h2><button type="button" id="choose-city" class="icon-button weather-button" aria-label="选择天气城市" title="选择天气城市"><span data-icon="locate"></span></button></div>
+          <div class="weather-head"><h2 id="weather-title">天气</h2><span id="weather-updated"></span><a class="weather-attribution" href="https://open-meteo.com/" target="_blank" rel="noreferrer" hidden>Open‑Meteo</a><button type="button" id="choose-city" class="icon-button weather-button" aria-label="选择天气城市" title="选择天气城市"><span data-icon="locate"></span></button></div>
           <div id="weather-content" class="weather-content" aria-live="polite"><p>选择常用城市，查看当地天气。</p></div>
-          <a class="weather-attribution" href="https://open-meteo.com/" target="_blank" rel="noreferrer" hidden>Open‑Meteo</a>
         </section>
         <section class="panel desk-journal-panel" data-module="journal" aria-labelledby="desk-journal-title">
           <div class="panel-heading"><span class="module-icon journal-icon" data-icon="book"></span><div><h2 id="desk-journal-title">每日记录</h2><p id="desk-journal-status"></p></div></div>
-          <p id="journal-excerpt"></p>
+          <p id="journal-excerpt" hidden></p>
           <div id="journal-week" aria-label="近七天记录"></div>
           <button type="button" class="button secondary" id="desk-journal-open"><span data-icon="edit"></span><span id="desk-journal-action">写今日记录</span></button>
         </section>
         <section class="panel notes-panel" data-module="quicknote" aria-labelledby="notes-title">
           <div class="panel-heading"><span class="module-icon notes-icon" data-icon="edit"></span><div><h2 id="notes-title">速记</h2><p id="note-status" role="status"></p></div><div class="quicknote-head-actions"><button type="button" class="icon-button" id="expand-quick-note" aria-label="展开速记" title="展开大图写作"><span data-icon="maximize"></span></button><button type="button" class="icon-button" id="save-note" aria-label="保存速记" title="保存速记（Ctrl+S）" disabled><span data-icon="save"></span></button></div></div>
-          <label for="note-text" class="sr-only">速记正文</label><textarea id="note-text" maxlength="20000" placeholder="记下临时想法（支持 - 回车自动列表，Ctrl+S 立即保存）"></textarea>
+          <label for="note-text" class="sr-only">速记正文</label><textarea id="note-text" maxlength="20000"></textarea>
           <div class="notes-actions">
             <span id="note-char-count" class="note-char-count"></span>
             <button type="button" class="text-button" id="reload-note" hidden>载入服务器版本</button>
             <div class="notes-action-group">
-              <button type="button" class="text-button" id="note-insert-time" title="插入当前时间"><span data-icon="clock"></span>时间</button>
-              <button type="button" class="text-button" id="note-to-todo" title="将选中文字或当前行转为今日待办"><span data-icon="checklist"></span>转待办</button>
-              <button type="button" class="text-button" id="note-copy-all" title="复制速记全文"><span data-icon="copy"></span>复制</button>
-              <button type="button" class="text-button" id="copy-quick-note" title="复制到一条新笔记"><span data-icon="file-text"></span>转笔记</button>
+              <button type="button" class="icon-button" id="note-insert-time" aria-label="插入时间" title="插入当前时间"><span data-icon="clock"></span></button>
+              <button type="button" class="icon-button" id="note-to-todo" aria-label="转为待办" title="将选中文字或当前行转为今日待办"><span data-icon="checklist"></span></button>
+              <button type="button" class="icon-button" id="note-copy-all" aria-label="复制速记" title="复制速记全文"><span data-icon="copy"></span></button>
+              <button type="button" class="icon-button" id="copy-quick-note" aria-label="转为笔记" title="复制到一条新笔记"><span data-icon="file-text"></span></button>
               <button type="button" class="text-button destructive" id="note-clear" title="清空速记" hidden>清空</button>
             </div>
           </div>
