@@ -76,13 +76,6 @@
 #project-list { min-height: calc(100dvh - 154px); }
 #project-list .work-row > svg, #active-projects .work-row > svg { color: var(--project); }
 #project-list .work-row { min-height: 56px; }
-#project-list[data-view="grid"] { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,280px),1fr)); gap: 14px; align-content: start; background: transparent; border: 0; box-shadow: none; padding: 0; }
-#project-list[data-view="grid"] .work-entry-row { position: relative; align-items: start; padding: 14px 16px; border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius); box-shadow: var(--panel-shadow); }
-#project-list[data-view="grid"] .work-row { display: grid; justify-items: start; min-height: 112px; align-content: center; gap: 10px; }
-#project-list[data-view="grid"] .work-row > svg { width: 26px; height: 26px; }
-#project-list[data-view="grid"] .work-row-text { max-width: 100%; }
-.project-state { color: var(--project) !important; }
-.work-entry-row[data-project-state="done"] .project-state { color: var(--success) !important; }
 .cloud-layout { display: grid; grid-template-columns: 236px minmax(0,1fr); gap: 16px; align-items: stretch; min-height: calc(100dvh - 154px); }
 .cloud-sidebar { display: flex; flex-direction: column; position: sticky; top: var(--workspace-tools-top); padding: 14px 12px; border-color: var(--glass-edge); border-radius: var(--radius-large); height: calc(100dvh - 154px); overflow: auto; }
 #main-nav, .folder-nav { display: grid; gap: 3px; }

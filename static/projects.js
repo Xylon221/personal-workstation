@@ -1,7 +1,7 @@
 "use strict";
 const projectHub = $("#project-hub");
-let projectStages = [], projectRefs = [], hubProject = null, hubTasks = [], hubKind = null;
-const resourceNames = {task:"待办",note:"笔记",file:"云文件"};
+let projectStages = [], projectRefs = [], hubProject = null, hubTasks = [], hubEvents = [], hubKind = null, hubRoutine = null;
+const resourceNames = {task:"待办",event:"日程",note:"笔记",file:"云文件"};
 
 function projectBadges(kind,id) {
   const badge=el("span","project-badges");
@@ -18,6 +18,7 @@ function updateProjectBadges(badge) {
 }
 function hubCandidates(kind) {
   if (kind==="task")return hubTasks;
+  if (kind==="event")return hubEvents;
   if (kind==="note")return workEntries.filter(e=>e.kind==="note" && !e.removed);
   return files.filter(f=>!f.trashed).map(f=>({...f,title:f.name,updated:f.modified}));
 }
@@ -26,6 +27,7 @@ function hubLinked(kind) {
 }
 function hubHint(kind,item) {
   if (kind==="task")return [item.completed?"已完成":"待办",item.day || "未排期"].join(" · ");
+  if (kind==="event")return item.day+" · "+(item.at_time || "全天");
   if (kind==="file")return folderPath(item.folder)+" · "+formatSize(item.size);
   return noteCategories[item.category] || "笔记";
 }
@@ -34,6 +36,7 @@ async function openProjectHub(entry) {
   if (previewDialog.open) previewDialog.close();
   hubProject=entry;
   hubKind=null;
+  hubRoutine=null;
   $("#hub-picker").hidden=true;
   $("#hub-resources").hidden=false;
   $("#hub-title").textContent=entry.title;
@@ -47,9 +50,15 @@ async function refreshHub(){
   const current=hubProject;
   if(!current || !projectHub.open)return;
   try {
-    const [data]=await Promise.all([api("/workspace/project-tasks"),reloadWorkEntries(),reloadBookmarks(true)]);
+    const [data,routine]=await Promise.all([
+      api("/workspace/project-tasks"),
+      current.project_type==="routine" ? api(projectPath(current)+"/routine") : Promise.resolve(null),
+      reloadWorkEntries(),reloadBookmarks(true)
+    ]);
     if(current!==hubProject || !projectHub.open)return;
     hubTasks=data.tasks;
+    hubEvents=data.events;
+    hubRoutine=routine;
     hubProject=workEntries.find(e=>e.id===current.id);
     if(!hubProject)return projectHub.close();
     drawHub();
@@ -60,6 +69,7 @@ function shortProjectDay(day) {
 }
 function projectDeadline(project) {
   const dates = projectStages.filter(stage=>stage.project===project.id && !stage.done && stage.due_day);
+  dates.push(...projectRefs.filter(task=>task.project===project.id && task.kind==="task" && !task.completed && task.due_day));
   if (project.due_day) dates.push({title:"项目截止",due_day:project.due_day});
   return dates.sort((a,b)=>a.due_day.localeCompare(b.due_day))[0];
 }
@@ -102,13 +112,41 @@ function hubTaskRow(task,stages) {
   },"task-check");
   check.setAttribute("aria-pressed",String(Boolean(task.completed)));
   row.classList.toggle("completed",Boolean(task.completed));
-  const dates = [task.day && "计划 "+shortProjectDay(task.day),task.due_day && "截止 "+shortProjectDay(task.due_day)].filter(Boolean);
+  const dates = [
+    task.highlighted && stages.find(stage=>stage.id===task.stage)?.title,
+    task.day && "计划 "+shortProjectDay(task.day),
+    task.due_day && "截止 "+shortProjectDay(task.due_day)
+  ].filter(Boolean);
   const label=el("button","agenda-label");
   label.append(el("strong",null,task.title));
   if(dates.length) label.append(el("small",null,dates.join(" · ")));
   label.onclick=()=>openWorkTarget({kind:"task",id:task.id});
   row.append(check,label,iconButton("more","安排 "+task.title,()=>hubTaskActions(task,stages)));
   return row;
+}
+function createHubEvent(){
+  const project=hubProject;
+  openForm("新建项目日程","",[
+    {name:"title",label:"标题",maxLength:160},
+    {name:"day",label:"日期",type:"date",value:todayKey()},
+    {name:"at_time",label:"时间（选填）",type:"time",required:false}
+  ],async value=>{
+    await api(projectPath(project)+"/tasks",{method:"POST",body:{...value,kind:"event"}});
+    await refreshPlanner(false,{includeJournal:false});
+  },"添加");
+}
+function projectEventsPanel(){
+  const section=el("details","hub-resources hub-events");
+  const linked=hubLinked("event");
+  const events=hubEvents.filter(event=>linked.has(event.id));
+  section.open=$(".hub-events",projectHub)?.open || Boolean(events.length);
+  section.append(el("summary",null,"项目日程"));
+  const actions=el("div","hub-actions");
+  actions.append(iconButton("plus","新建项目日程",createHubEvent),
+    iconButton("link","关联已有日程",()=>showHubPicker("event")));
+  section.append(actions,...events.map(event=>workspaceRow("calendar",event.title,hubHint("event",event),
+    ()=>openWorkTarget({kind:"event",id:event.id}))));
+  return section;
 }
 function createHubTask(stage=null) {
   const project=hubProject;
@@ -121,17 +159,26 @@ function createHubTask(stage=null) {
     if(value.day) await refreshPlanner(false,{includeJournal:false});
   },"添加");
 }
+function stageResourceField(key,label,value,items) {
+  const options=[{value:"",label:"无"},...items.map(item=>({value:item.id,label:item.title}))];
+  if(value && !items.some(item=>item.id===value)) options.push({value,label:"原资料暂不可用"});
+  return {name:key,label,value,options};
+}
 function editProjectStage(stage=null) {
   const project=hubProject;
   const path=projectPath(project)+"/stages"+(stage ? "/"+stage.id : "");
   openForm(stage?"编辑分组":"新建分组或里程碑","",[
     {name:"title",label:"名称",value:stage?.title,maxLength:120},
-    {name:"kind",label:"类型",value:stage?.kind,options:[{value:"milestone",label:"里程碑"},{value:"group",label:"清单分组"}]},
-    {name:"due_day",label:"目标日期",type:"date",required:false,value:stage?.due_day}
+    {name:"kind",label:"类型",value:stage?.kind || "milestone",options:[{value:"milestone",label:"里程碑"},{value:"group",label:"清单分组"}]},
+    {name:"due_day",label:"目标日期",type:"date",required:false,value:stage?.due_day},
+    stageResourceField("note_id","相关笔记",stage?.note_id,hubCandidates("note")),
+    stageResourceField("file_id","结果文件",stage?.file_id,hubCandidates("file"))
   ],async value=>api(path,{method:stage?"PATCH":"POST",body:value}),"保存");
-  const kind=$("#dialog-field-kind"),due=$("#dialog-field-due_day");
+  const kind=$("#dialog-field-kind");
   const toggle=()=>{
-    due.hidden=$("[for=dialog-field-due_day]").hidden=kind.value==="group";
+    for(const name of ["due_day","note_id","file_id"]) {
+      $("#dialog-field-"+name).hidden=$("[for=dialog-field-"+name+"]").hidden=kind.value==="group";
+    }
   };
   kind.addEventListener("change",toggle);
   toggle();
@@ -158,7 +205,20 @@ function hubStageRows(stage,tasks,stages) {
   if(stage.due_day) head.append(el("span","hub-muted",shortProjectDay(stage.due_day)));
   head.append(iconButton("plus","添加待办到 "+stage.title,()=>createHubTask(stage)),
     iconButton("more","编辑分组 "+stage.title,()=>editProjectStage(stage)));
-  block.append(head,...tasks.map(task=>hubTaskRow(task,stages)));
+  block.append(head);
+  const evidence=el("div","hub-evidence");
+  for(const [kind,id] of [["note",stage.note_id],["file",stage.file_id]]) {
+    const item=hubCandidates(kind).find(entry=>entry.id===id);
+    if(!item) continue;
+    const open=iconButton(workIcons[kind],item.title,()=>{
+      if(kind==="note") projectHub.close();
+      void openWorkTarget({kind,id});
+    },"text-button");
+    open.append(document.createTextNode(item.title));
+    evidence.append(open);
+  }
+  if(evidence.childElementCount) block.append(evidence);
+  block.append(...tasks.map(task=>hubTaskRow(task,stages)));
   return block;
 }
 function drawHub() {
@@ -174,9 +234,9 @@ function drawHub() {
 
   const nextSection=el("section","hub-next");
   const controls=el("div","dialog-heading");
-  controls.append(el("h3",null,"下一步"),iconButton("plus","新建项目待办",()=>createHubTask()));
+  controls.append(el("h3",null,project.project_type==="routine"?"单次待办":"下一步"),iconButton("plus","新建项目待办",()=>createHubTask()));
   nextSection.append(controls);
-  if(next) nextSection.append(hubTaskRow({...next,id:next.target},stages));
+  if(next) nextSection.append(hubTaskRow({...next,id:next.target,highlighted:true},stages));
   else nextSection.append(el("button","text-button",project.status==="done"?"查看已完成的待办":"添加待办"));
   if(!next) $("button.text-button",nextSection).onclick=project.status==="done"
     ? ()=>{ $("#hub-completed").open=true;$("#hub-completed").scrollIntoView({block:"nearest"}); }
@@ -184,6 +244,7 @@ function drawHub() {
 
   const remaining=tasks.filter(task=>!task.completed && task.id!==next?.target);
   const board=el("section","hub-group");
+  board.hidden=Boolean(hubRoutine && !tasks.length && !stages.length);
   const head=el("div","dialog-heading");
   const actionGroup=el("div","hub-actions");
   actionGroup.append(iconButton("plus","新建分组或里程碑",()=>editProjectStage()),
@@ -205,7 +266,7 @@ function drawHub() {
   board.append(completed);
 
   const resources=el("details","hub-resources");
-  resources.open=$(".hub-resources",projectHub)?.open || false;
+  resources.open=$(".hub-resources:not(.hub-events)",projectHub)?.open || false;
   resources.append(el("summary",null,"项目资料"));
   for(const kind of ["note","file"]) {
     const linked=hubLinked(kind);
@@ -228,7 +289,8 @@ function drawHub() {
     resources.append(group);
   }
   resources.append(projectBookmarkSummary(project));
-  $("#hub-resources").replaceChildren(nextSection,board,resources);
+  const main=hubRoutine ? routineSection(hubRoutine) : nextSection;
+  $("#hub-resources").replaceChildren(main,board,projectEventsPanel(),resources);
   if(hubKind) renderHubOptions();
 }
 function showHubPicker(kind){
@@ -268,9 +330,115 @@ $("#picker-done").onclick=()=>{
   $("#hub-resources").hidden=false;
 };
 $("#form-dialog").addEventListener("close",()=>{if(projectHub.open)void refreshHub()});
-projectHub.addEventListener("close",()=>{hubProject=null;hubTasks=[];hubKind=null});
+projectHub.addEventListener("close",()=>{hubProject=null;hubTasks=[];hubEvents=[];hubKind=null});
 document.addEventListener("workspace:reset",()=>{
-  projectStages=[];projectRefs=[];hubTasks=[];hubProject=null;
+  projectStages=[];projectRefs=[];hubTasks=[];hubEvents=[];hubProject=null;hubRoutine=null;
   $("#hub-resources").replaceChildren();
   $("#hub-options").replaceChildren();
 });
+
+function routineSection(routine) {
+  const section=el("section","habit-panel");
+  const header=el("div","dialog-heading");
+  header.append(el("h3",null,"本周"),el("span","hub-muted",
+    shortProjectDay(routine.week_start)+" – "+shortProjectDay(routine.week_end)),
+    iconButton("plus","新增每周事项",()=>editRoutineRule()));
+  section.append(header);
+  const progress = el("div","habit-progress");
+  progress.append(el("strong",null,routine.week.filter(item=>item.completed).length+" / "+routine.week.length),
+    el("span","hub-muted","次已完成"));
+  section.append(progress);
+  if(routine.next) {
+    const next=el("button","habit-next");
+    const text=el("span",null,routine.next.title);
+    next.append(el("small",null,"下次"),text,el("time",null,shortProjectDay(routine.next.day)));
+    next.onclick=()=>openWorkTarget({kind:"task",id:routine.next.id});
+    section.append(next);
+  }
+  const visibleRules=routine.rules.filter(rule=>!rule.archived || routine.week.some(item=>item.routine_id===rule.id));
+  for(const rule of visibleRules) section.append(routineRuleRow(rule,routine));
+  if(!visibleRules.length) section.append(el("p","empty-line","添加每周事项，选好星期后会出现在月历。"));
+  const actions=el("div","habit-footer");
+  const journal=iconButton("book","打开今日记录",()=>{
+    projectHub.close();
+    showPage("journal",true,true,todayKey());
+  },"text-button");
+  journal.append(document.createTextNode("每日记录"));
+  const task=iconButton("plus","添加单次待办",()=>createHubTask(),"text-button");
+  task.append(document.createTextNode("单次待办"));
+  actions.append(journal,task);
+  section.append(actions);
+  return section;
+}
+
+function routineRuleRow(rule,routine) {
+  const row=el("section","habit-rule");
+  const byDay=new Map(routine.week.filter(item=>item.routine_id===rule.id).map(item=>[item.routine_day,item]));
+  const heading=el("div","habit-rule-head");
+  const title=el("h4",null,rule.title);
+  heading.append(title);
+  if(!rule.active) heading.append(el("small","hub-muted",rule.archived?"已归档":"已暂停"));
+  const change=iconButton("more","编辑重复事项 "+rule.title,()=>editRoutineRule(rule));
+  if(!rule.archived) heading.append(change);
+  const week=el("div","habit-week");
+  for(let i=0;i<7;i++){
+    const day=nextDay(routine.week_start,i);
+    const occurrence=byDay.get(day);
+    const label="一二三四五六日"[i];
+    const cell=el("div","habit-day");
+    cell.append(el("small",null,label));
+    if(occurrence) {
+      const check=iconButton("check",(occurrence.completed?"取消完成 ":"完成 ")+rule.title+" "+day,()=>{
+        void hubAction(check,()=>api("/agenda/"+occurrence.id,{method:"PATCH",
+          body:{completed:!occurrence.completed}}),{calendar:true});
+      },"task-check");
+      check.setAttribute("aria-pressed",String(Boolean(occurrence.completed)));
+      check.disabled=Boolean(rule.archived) || (occurrence.day || day)>todayKey() && !occurrence.completed;
+      cell.append(check);
+    } else {
+      cell.append(el("span","habit-off"));
+    }
+    week.append(cell);
+  }
+  row.append(heading,week);
+  return row;
+}
+
+function editRoutineRule(rule=null) {
+  const project=hubProject;
+  const path=projectPath(project)+"/routine"+(rule?"/"+rule.id:"");
+  openForm(rule?"编辑每周事项":"新增每周事项","",[
+    {name:"title",label:"名称",value:rule?.title,maxLength:160},
+    {name:"at_time",label:"时间（选填）",type:"time",required:false,value:rule?.at_time},
+    {name:"active",label:"状态",value:rule && !rule.active?"paused":"active",
+      options:[{value:"active",label:"启用"},{value:"paused",label:"暂停"}]}
+  ],async value=>{
+    const weekdays=$$("input:checked",$("#repeat-days")).reduce((mask,input)=>mask | Number(input.value),0);
+    await api(path,{method:rule?"PATCH":"POST",body:{...value,weekdays,active:value.active==="active"}});
+    await refreshPlanner(false,{includeJournal:false});
+  },"保存");
+  const days=el("fieldset","repeat-days");
+  days.id="repeat-days";
+  days.append(el("legend",null,"每周重复"));
+  for(let i=0;i<7;i++){
+    const label=el("label");
+    const input=el("input");
+    input.type="checkbox";
+    input.value=String(1<<i);
+    input.checked=Boolean((rule?.weekdays || 0) & (1<<i));
+    label.append(input,el("span",null,"一二三四五六日"[i]));
+    days.append(label);
+  }
+  $("#dialog-fields").append(days);
+  if(rule) {
+    const remove=el("button","text-button destructive","归档重复事项");
+    remove.type="button";
+    remove.onclick=()=>{
+      openForm("归档重复事项","已完成的记录会保留，接下来的待办将取消。",[],async()=>{
+        await api(path,{method:"DELETE"});
+        await refreshPlanner(false,{includeJournal:false});
+      },"归档",true);
+    };
+    $("#dialog-fields").append(remove);
+  }
+}

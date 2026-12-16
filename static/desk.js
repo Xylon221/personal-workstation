@@ -479,7 +479,7 @@ function agendaRow(item, showDate=false, region="date") {
   const details = [
     showDate ? item.day.slice(5).replace("-", "月") + "日" : "",
     item.at_time || (item.kind === "event" ? "全天" : ""),
-    item.kind === "task" && !item.completed && item.day && item.day < todayKey() ? "已逾期" : ""
+    item.kind === "task" && !item.completed && !item.routine_day && item.day && item.day < todayKey() ? "已逾期" : ""
   ].filter(Boolean).join(" · ");
   titleButton.append(title);
   if (details) titleButton.append(el("small", null, details));
@@ -534,7 +534,7 @@ function renderDayDashboard() {
   setDeskPreview("today-tasks",scheduled,(item,expanded)=>
     agendaRow(item,false,expanded ? "today-all" : "today"),"今天还没有安排");
   const attention = items.filter(item=>item.kind==="task" && !item.completed &&
-    (item.day && item.day<today || (item.important && item.day>today)));
+    (!item.routine_day && item.day && item.day<today || (item.important && item.day>today)));
   const overdueTasks = attention.filter(item => item.day < today);
   const rescheduleBtn = $("#attention-reschedule");
   if (rescheduleBtn) {
@@ -798,11 +798,11 @@ function editAgenda(item=null, kind="task", day=todayKey(), title="") {
     async value => {
       await api("/agenda" + (item ? "/" + item.id : ""), {method:item?"PATCH":"POST",body:{...value,important:value.important==="1"}});
       await refreshPlanner(false, { includeJournal: false });
-      if (item && projectRefs.some(ref=>ref.kind==="task" && ref.target===item.id)) await reloadWorkEntries(true);
+      if (item && projectRefs.some(ref=>(ref.kind==="task" || ref.kind==="event") && ref.target===item.id)) await reloadWorkEntries(true);
       toast(item ? "已保存更改" : "已添加");
     }, "保存");
   $("#form-dialog").classList.add("agenda-form");
-  if (item?.kind==="task") $("#dialog-fields").prepend(projectBadges("task",item.id));
+  if (item) $("#dialog-fields").prepend(projectBadges(item.kind,item.id));
   const schedule = el("div","agenda-field-pair");
   $("[for=dialog-field-day]").before(schedule);
   for (const key of ["day","at_time","due_day"]) {
@@ -811,6 +811,7 @@ function editAgenda(item=null, kind="task", day=todayKey(), title="") {
     schedule.append(pair);
   }
   const typeField = $("#dialog-field-kind");
+  if (item?.routine_id) $("[value=event]",typeField).disabled=true;
   const updateSchedule = ()=>{
     $("#dialog-field-day").required=typeField.value==="event";
     $("#dialog-field-due_day").parentElement.hidden=typeField.value==="event";

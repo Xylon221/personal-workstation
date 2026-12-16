@@ -11,28 +11,28 @@
 <link rel="manifest" href="/static/manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="工作站">
-<script src="/static/preferences.js?v=7.0"></script>
-<link rel="stylesheet" href="/static/style.css?v=7.0">
-<link rel="stylesheet" href="/static/landscape.css?v=7.0">
-<link rel="stylesheet" href="/static/journal.css?v=7.0">
-<link rel="stylesheet" href="/static/workspace.css?v=7.0">
-<link rel="stylesheet" href="/static/apps.css?v=7.0">
-<link rel="stylesheet" href="/static/notes.css?v=7.0">
-<link rel="stylesheet" href="/static/bookmarks.css?v=7.0">
-<link rel="stylesheet" href="/static/desktop.css?v=7.0">
-<script src="/static/app.js?v=7.0" defer></script>
-<script src="/static/desk.js?v=7.0" defer></script>
-<script src="/static/journal-weather.js?v=7.0" defer></script>
-<script src="/static/journal.js?v=7.0" defer></script>
-<script src="/static/wallpapers.js?v=7.0" defer></script>
-<script src="/static/workspace.js?v=7.0" defer></script>
-<script src="/static/notes.js?v=7.0" defer></script>
-<script src="/static/site-marks.js?v=7.0" defer></script>
-<script src="/static/bookmarks.js?v=7.0" defer></script>
-<link rel="stylesheet" href="/static/projects.css?v=7.0">
-<script src="/static/projects.js?v=7.0" defer></script>
-<script src="/static/inscriptions.js?v=7.0" defer></script>
-<script src="/static/portal.js?v=7.0" defer></script>
+<script src="/static/preferences.js?v=7.1"></script>
+<link rel="stylesheet" href="/static/style.css?v=7.1">
+<link rel="stylesheet" href="/static/landscape.css?v=7.1">
+<link rel="stylesheet" href="/static/journal.css?v=7.1">
+<link rel="stylesheet" href="/static/workspace.css?v=7.1">
+<link rel="stylesheet" href="/static/apps.css?v=7.1">
+<link rel="stylesheet" href="/static/notes.css?v=7.1">
+<link rel="stylesheet" href="/static/bookmarks.css?v=7.1">
+<link rel="stylesheet" href="/static/desktop.css?v=7.1">
+<script src="/static/app.js?v=7.1" defer></script>
+<script src="/static/desk.js?v=7.1" defer></script>
+<script src="/static/journal-weather.js?v=7.1" defer></script>
+<script src="/static/journal.js?v=7.1" defer></script>
+<script src="/static/wallpapers.js?v=7.1" defer></script>
+<script src="/static/workspace.js?v=7.1" defer></script>
+<script src="/static/notes.js?v=7.1" defer></script>
+<script src="/static/site-marks.js?v=7.1" defer></script>
+<script src="/static/bookmarks.js?v=7.1" defer></script>
+<link rel="stylesheet" href="/static/projects.css?v=7.1">
+<script src="/static/projects.js?v=7.1" defer></script>
+<script src="/static/inscriptions.js?v=7.1" defer></script>
+<script src="/static/portal.js?v=7.1" defer></script>
 </head>
 <body>
 <main id="portal-view" class="portal scenic-surface" aria-labelledby="portal-title" hidden>
@@ -243,7 +243,11 @@
     <section id="journal-view" aria-label="每日记录" hidden></section>
     <section id="projects-view" aria-labelledby="projects-title" hidden>
       <header class="page-hero project-toolbar">
-        <h1 id="projects-title" tabindex="-1">项目</h1>
+        <h1 id="projects-title" class="sr-only" tabindex="-1">项目</h1>
+        <div class="project-modes" role="group" aria-label="查看类别">
+          <button class="text-button" data-project-mode="project" aria-pressed="true">项目</button>
+          <button class="text-button" data-project-mode="routine" aria-pressed="false">长期计划</button>
+        </div>
         <div class="project-filters" role="group" aria-label="项目状态">
           <button class="text-button" data-project-filter="active" aria-pressed="true">进行中</button>
           <button class="text-button" data-project-filter="planned" aria-pressed="false">计划中</button>
