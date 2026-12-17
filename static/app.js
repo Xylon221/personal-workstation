@@ -213,7 +213,9 @@ $("#username").value = typeof rememberedOwner==="string" ? rememberedOwner.slice
 $("#login-form").addEventListener("submit",async event=>{
   event.preventDefault();$("#login-submit").disabled=true;$("#login-error").textContent="";
   try{const data=await api("/login",{method:"POST",body:{username:$("#username").value.trim(),password:$("#password").value}});$("#password").value="";await enter(data);}
-  catch(e){$("#login-error").textContent=e.message;}finally{$("#login-submit").disabled=false;}
+  catch(e){
+    $("#login-error").textContent=e instanceof TypeError ? "无法连接登录服务，请检查网络后重试。" : e.message;
+  }finally{$("#login-submit").disabled=false;}
 });
 $("#show-password").addEventListener("click",()=>{const input=$("#password");input.type=input.type==="password"?"text":"password";$("#show-password").setAttribute("aria-label",input.type==="password"?"显示密码":"隐藏密码");});
 async function refresh(quiet=false){

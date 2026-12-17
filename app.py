@@ -30,6 +30,7 @@ import bookmarks
 DATA = Path(os.environ.get("WORKSTATION_DATA", "/var/lib/personal-workstation"))
 CONFIG = Path(os.environ.get("WORKSTATION_CONFIG", "/etc/personal-workstation/config.json"))
 ORIGIN = os.environ.get("WORKSTATION_ORIGIN", "https://124.222.63.80")
+ADDITIONAL_ORIGINS = frozenset(os.environ.get("WORKSTATION_ADDITIONAL_ORIGINS", "").split())
 LIMIT = 500 * 1024**2
 QUOTA = 15 * 1024**3
 OFFICE = {".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx", ".odt", ".odp", ".ods", ".rtf"}
@@ -341,8 +342,13 @@ def new_session(db):
 @app.before_request
 def protect():
     if request.method not in {"GET", "HEAD", "OPTIONS"}:
-        if request.headers.get("Origin") != ORIGIN:
-            abort(403, "请求来源不匹配，请刷新后重试")
+        origin = request.headers.get("Origin")
+        # Match the original Host passed by nginx, before ProxyFix reads forwarded headers.
+        proxy_original = request.environ.get("werkzeug.proxy_fix.orig", {})
+        host = proxy_original.get("HTTP_HOST") or request.host
+        target_origin = f"{request.scheme}://{host}"
+        if origin != target_origin or (origin != ORIGIN and origin not in ADDITIONAL_ORIGINS):
+            abort(403, "请求来源不匹配，请从工作站入口重新打开")
     if not request.path.startswith("/api/") or request.path == "/api/login":
         return
     token = request.cookies.get(COOKIE, "")
