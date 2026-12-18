@@ -4,7 +4,7 @@ set -euo pipefail
 SRC="$(cd "$(dirname "$0")" && pwd)"
 DST="/opt/personal-workstation"
 
-for f in app.py bookmarks.py planner.py planner_journal.py; do
+for f in app.py bookmarks.py planner.py planner_journal.py editor_ai.py; do
   python3 -m py_compile "$SRC/$f"
 done
 for f in "$SRC"/static/*.js; do

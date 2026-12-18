@@ -505,6 +505,7 @@ function selectWorkNote(entry,fromOutside=false) {
   }
   if (activePage!=="notes") showPage("notes",true,true);
   if (notePane?.record.id!==entry.id) {
+    $("#editor-ai-dialog")?.close();
     leaveNotePane(true);
     mountNotePane(entry);
   }
@@ -639,7 +640,9 @@ function mountNotePane(entry) {
   outline.setAttribute("aria-label","文章目录");
   outline.hidden = true;
   const top = el("div","note-reader-titlebar");
-  top.append(back,title,zen,outlineToggle,star,actions);
+  const ai = iconButton("spark","写作助手",()=>openNoteAi(pane));
+  ai.hidden = !editorAiAvailable;
+  top.append(back,title,ai,zen,outlineToggle,star,actions);
   const meta = el("div","note-reader-meta");
   meta.append(locationLabel,projectBadges("note",entry.id),status,retry);
   header.append(top,meta,outline);

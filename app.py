@@ -26,6 +26,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 import planner
 import bookmarks
+import editor_ai
 
 DATA = Path(os.environ.get("WORKSTATION_DATA", "/var/lib/personal-workstation"))
 CONFIG = Path(os.environ.get("WORKSTATION_CONFIG", "/etc/personal-workstation/config.json"))
@@ -103,6 +104,7 @@ def database(path=None):
 app.extensions['workspace_database'] = database
 app.register_blueprint(planner.planner)
 app.register_blueprint(bookmarks.bookmarks)
+app.register_blueprint(editor_ai.editor_ai)
 
 
 def initialize():
@@ -444,7 +446,7 @@ def login():
                     (ip, now))
             return error("用户名或密码错误", 401)
         token, csrf = new_session(db)
-        response = jsonify(authenticated=True, username=owner["username"], must_change=bool(owner["must_change"]), csrf=csrf)
+        response = jsonify(authenticated=True, username=owner["username"], must_change=bool(owner["must_change"]), csrf=csrf, editor_ai=editor_ai.enabled())
     with database(DATA) as limiter:
         limiter.execute("DELETE FROM attempts WHERE ip=?", (ip,))
     return session_cookie(response, token)
@@ -452,7 +454,7 @@ def login():
 
 @app.get("/api/session")
 def session_info():
-    return jsonify(authenticated=True, username=g.owner["username"], must_change=bool(g.owner["must_change"]), csrf=g.auth["csrf"])
+    return jsonify(authenticated=True, username=g.owner["username"], must_change=bool(g.owner["must_change"]), csrf=g.auth["csrf"], editor_ai=editor_ai.enabled())
 
 
 @app.post("/api/logout")

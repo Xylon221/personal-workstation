@@ -2,6 +2,7 @@
 const $ = (s, root=document) => root.querySelector(s);
 const $$ = (s, root=document) => [...root.querySelectorAll(s)];
 const icons = {
+  spark:'<path d="M10 4q.6 8 8 9-7.4.8-8 9-.8-8.2-8-9 7.2-1 8-9Zm8-2v6m-3-3h6"/>',
 plus:'<path d="M12 5v14M5 12h14"/>',upload:'<path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/>',download:'<path d="M12 3v13m-5-5 5 5 5-5M4 17v4h16v-4"/>',
 grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
 clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',star:'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/>',
@@ -78,6 +79,7 @@ function revealWorkspaceContent(element,direction=0) {
   const timing = getComputedStyle(element).getPropertyValue("--timing").trim() || "ease-out";
   element.animate([start,end],{duration:reduce ? 105 : 210,easing:reduce ? "ease-out" : timing}).id = "workspace-change";
 }
+let editorAiAvailable = false;
 let csrf="", username="admin", files=[], folders=[], storage={}, scope="all", folderId="root", filter="all", viewMode="grid", busyUpload=false;
 let toastTimer, previewTimer, refreshTimer, modalAction, mandatoryPassword=false, activePreview=null, stateRequest=null;
 let lastStateSignature="", lastPulse=null, lastPulseDay="", lastPulseAt=0, pulseInFlight=null;
@@ -121,7 +123,7 @@ function formatSize(size){if(size<1024)return size+" B";if(size<1024**2)return(s
 function formatDate(value){const date=new Date(value*1000);return date.toLocaleDateString("zh-CN",{month:"2-digit",day:"2-digit"});}
 function showLogin(){
   leaveFileSelection();
-  clearInterval(refreshTimer);clearTimeout(previewTimer);csrf="";files=[];folders=[];
+  clearInterval(refreshTimer);clearTimeout(previewTimer);csrf="";files=[];folders=[];editorAiAvailable=false;
   lastStateSignature="";lastPulse=null;lastPulseDay="";lastPulseAt=0;pulseInFlight=null;
   $("#password").value="";$("#file-list").replaceChildren();$("#folder-nav").replaceChildren();
   $$("dialog[open]").forEach(d=>d.close());$("#upload-tray").hidden=true;$("#login-error").textContent="";
@@ -134,7 +136,8 @@ async function enter(data){
     location.reload();
     return;
   }
-  csrf=data.csrf;username=account;
+  csrf=data.csrf;username=account;editorAiAvailable=Boolean(data.editor_ai);
+  $("#journal-ai").hidden=!editorAiAvailable;
   await acceptEntrySession(Boolean(data.must_change));
 }
 window.addEventListener("storage",event=>{

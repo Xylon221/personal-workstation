@@ -32,7 +32,6 @@ const sitePaths = {
 Object.assign(icons,{
   graduation:'<path d="m2 9 10-5 10 5-10 5L2 9Zm4 2v6q6 4 12 0v-6m4-2v7"/>',
   chip:'<rect x="5" y="5" width="14" height="14" rx="3"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/>',
-  spark:'<path d="M10 4q.6 8 8 9-7.4.8-8 9-.8-8.2-8-9 7.2-1 8-9Zm8-2v6m-3-3h6"/>',
   campus:'<path d="M2 9h20L12 3 2 9Zm3 3v6m5-6v6m4-6v6m5-6v6M3 21h18"/>',
   coffee:'<path d="M3 9h14v5a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6V9Zm14 1h2a3 3 0 0 1 0 6h-2M6 3v2m4-2v2m4-2v2"/>',
   desk:'<path d="M3 15h18M5 15v6m14-6v6M12 11v4"/><rect x="5" y="3" width="14" height="8" rx="2"/>',

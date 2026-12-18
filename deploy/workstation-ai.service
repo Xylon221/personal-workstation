@@ -1,0 +1,16 @@
+[Unit]
+Description=Workstation DeepSeek connector
+After=network-online.target
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/lib/workstation-ai-broker.py
+DynamicUser=true
+LoadCredential=deepseek:/etc/personal-workstation/deepseek.key
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+InaccessiblePaths=/var/lib/personal-workstation
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0077
+MemoryMax=96M
+TasksMax=16

@@ -1,0 +1,9 @@
+[Unit]
+Description=Private Unix socket for the workstation writing assistant
+[Socket]
+ListenStream=/run/workstation-ai.sock
+SocketUser=workstation
+SocketMode=0600
+RemoveOnStop=true
+[Install]
+WantedBy=sockets.target

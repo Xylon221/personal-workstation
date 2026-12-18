@@ -76,6 +76,7 @@ journalHost.innerHTML = `
           <span class="journal-state-text"></span>
         </p>
         <button type="button" class="text-button" id="journal-retry" aria-label="重新读取" title="重新读取" hidden><span data-icon="restore"></span>重试</button>
+        <button type="button" class="icon-button" id="journal-ai" aria-label="写作助手" title="写作助手" hidden><span data-icon="spark"></span></button>
         <button type="submit" form="journal-form" class="button secondary" id="journal-save" aria-label="保存记录" title="保存记录" disabled><span data-icon="save"></span><span id="journal-save-label">保存</span></button>
       </div>
     </div>
@@ -142,6 +143,7 @@ const journalStateText = $(".journal-state-text", journalState);
 const journalWeather = createJournalWeather(
   journalHost, journalEntry, entry => csrf && journalRecords.get(entry.day) === entry
 );
+let journalAiField = null;
 let journalEditor = null;
 let journalEditorRequest = null;
 let richEditorResources = null;
@@ -177,7 +179,7 @@ function loadRichEditorResources() {
     resources.push(script);
   };
   if (!window.Quill) addScript("/static/quill-2.0.3.js");
-  if (typeof createJournalEditor!=="function") addScript("/static/journal-editor.js?v=5.0");
+  if (typeof createJournalEditor!=="function") addScript("/static/journal-editor.js?v=7.2");
   if (typeof installNoteImages!=="function") addScript("/static/note-images.js?v=4.3");
   richEditorResources = Promise.allSettled(resources.map(load)).then(results=>{
     if (results.some(result=>result.status==="rejected")) throw new Error(errorMessage);
@@ -360,6 +362,10 @@ function openJournal(day=todayKey()) {
     journalRecords.set(day, entry);
   }
   const previous = journalCurrentDay;
+  if (day!==previous) {
+    journalAiField = null;
+    $("#editor-ai-dialog")?.close();
+  }
   const changedDay = previous !== day;
   journalCurrentDay = day;
   journalRender(entry);
@@ -397,6 +403,10 @@ $("#journal-retry").addEventListener("click", () => {
   if (entry?.loadError) journalLoad(entry);
   if (entry) journalRenderStatus(entry);
 });
+journalForm.addEventListener("focusin",event=>{
+  journalAiField=event.target.matches(".journal-field textarea") ? event.target : null;
+});
+$("#journal-ai").addEventListener("click",()=>openJournalAi());
 journalForm.addEventListener("input", event => {
   const entry = journalEntry();
   const key = event.target.name;

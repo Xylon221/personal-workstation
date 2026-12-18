@@ -11,28 +11,30 @@
 <link rel="manifest" href="/static/manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="工作站">
-<script src="/static/preferences.js?v=7.1"></script>
-<link rel="stylesheet" href="/static/style.css?v=7.1">
-<link rel="stylesheet" href="/static/landscape.css?v=7.1">
-<link rel="stylesheet" href="/static/journal.css?v=7.1">
-<link rel="stylesheet" href="/static/workspace.css?v=7.1">
-<link rel="stylesheet" href="/static/apps.css?v=7.1">
-<link rel="stylesheet" href="/static/notes.css?v=7.1">
-<link rel="stylesheet" href="/static/bookmarks.css?v=7.1">
-<link rel="stylesheet" href="/static/desktop.css?v=7.1">
-<script src="/static/app.js?v=7.1.1" defer></script>
-<script src="/static/desk.js?v=7.1" defer></script>
-<script src="/static/journal-weather.js?v=7.1" defer></script>
-<script src="/static/journal.js?v=7.1" defer></script>
-<script src="/static/wallpapers.js?v=7.1" defer></script>
-<script src="/static/workspace.js?v=7.1" defer></script>
-<script src="/static/notes.js?v=7.1" defer></script>
-<script src="/static/site-marks.js?v=7.1" defer></script>
-<script src="/static/bookmarks.js?v=7.1" defer></script>
-<link rel="stylesheet" href="/static/projects.css?v=7.1">
-<script src="/static/projects.js?v=7.1" defer></script>
-<script src="/static/inscriptions.js?v=7.1" defer></script>
-<script src="/static/portal.js?v=7.1" defer></script>
+<script src="/static/preferences.js?v=7.2"></script>
+<link rel="stylesheet" href="/static/style.css?v=7.2">
+<link rel="stylesheet" href="/static/landscape.css?v=7.2">
+<link rel="stylesheet" href="/static/journal.css?v=7.2">
+<link rel="stylesheet" href="/static/workspace.css?v=7.2">
+<link rel="stylesheet" href="/static/apps.css?v=7.2">
+<link rel="stylesheet" href="/static/notes.css?v=7.2">
+<link rel="stylesheet" href="/static/bookmarks.css?v=7.2">
+<link rel="stylesheet" href="/static/desktop.css?v=7.2">
+<script src="/static/app.js?v=7.2" defer></script>
+<script src="/static/desk.js?v=7.2" defer></script>
+<script src="/static/journal-weather.js?v=7.2" defer></script>
+<script src="/static/journal.js?v=7.2" defer></script>
+<script src="/static/wallpapers.js?v=7.2" defer></script>
+<script src="/static/workspace.js?v=7.2" defer></script>
+<script src="/static/notes.js?v=7.2" defer></script>
+<script src="/static/site-marks.js?v=7.2" defer></script>
+<script src="/static/bookmarks.js?v=7.2" defer></script>
+<link rel="stylesheet" href="/static/projects.css?v=7.2">
+<script src="/static/projects.js?v=7.2" defer></script>
+<script src="/static/inscriptions.js?v=7.2" defer></script>
+<link rel="stylesheet" href="/static/editor-ai.css?v=7.2">
+<script src="/static/editor-ai.js?v=7.2" defer></script>
+<script src="/static/portal.js?v=7.2" defer></script>
 </head>
 <body>
 <main id="portal-view" class="portal scenic-surface" aria-labelledby="portal-title" hidden>
@@ -515,6 +517,45 @@
   <p id="project-bookmarks-name" class="status-note"></p>
   <label class="search-box"><span data-icon="search"></span><input id="project-bookmark-query" type="search" placeholder="筛选可关联的网站" aria-label="筛选项目网站" maxlength="160"></label>
   <div id="project-bookmark-list"></div>
+</dialog>
+<dialog id="editor-ai-dialog" aria-labelledby="editor-ai-title">
+  <header class="editor-ai-header">
+    <div><h2 id="editor-ai-title"><span data-icon="spark"></span>写作助手</h2><p id="editor-ai-document"></p></div>
+    <button id="editor-ai-close" class="icon-button" type="button" aria-label="关闭写作助手"><span data-icon="x"></span></button>
+  </header>
+  <div class="editor-ai-body">
+    <form id="editor-ai-form">
+      <div class="editor-ai-scope">
+        <label for="editor-ai-scope">阅读范围</label>
+        <select id="editor-ai-scope">
+          <option value="selection">选中文字</option>
+          <option value="document">当前文档</option>
+          <option value="month">月度内容</option>
+        </select>
+        <input id="editor-ai-month" aria-label="读取月份" type="month" hidden>
+      </div>
+      <p id="editor-ai-scope-info"></p>
+      <div class="editor-ai-actions" role="group" aria-label="AI 操作">
+        <button type="button" class="text-button" data-ai-action="polish">润色</button>
+        <button type="button" class="text-button" data-ai-action="organize">整理</button>
+        <button type="button" class="text-button" data-ai-action="tasks">提取待办</button>
+        <button type="button" class="text-button" data-ai-action="ask">自由提问</button>
+      </div>
+      <label for="editor-ai-question" class="sr-only">你想让 AI 做什么</label>
+      <textarea id="editor-ai-question" rows="3" maxlength="2500" placeholder="说明你想怎么处理这段内容…"></textarea>
+      <button id="editor-ai-send" class="button primary" type="submit">发送给 DeepSeek</button>
+    </form>
+    <p id="editor-ai-status" role="status"></p>
+    <section id="editor-ai-answer-panel" aria-label="AI 回复" hidden>
+      <div class="editor-ai-result-head"><h3>回复</h3><div id="editor-ai-result-actions"></div></div>
+      <div id="editor-ai-answer" tabindex="0"></div>
+    </section>
+    <section id="editor-ai-tasks-panel" aria-labelledby="editor-ai-tasks-title" hidden>
+      <div class="editor-ai-result-head"><h3 id="editor-ai-tasks-title">建议待办</h3><button class="text-button" id="editor-ai-select-all" type="button">全选</button></div>
+      <div id="editor-ai-task-list"></div>
+      <button id="editor-ai-add-tasks" class="button primary" type="button" disabled>确认加入待办</button>
+    </section>
+  </div>
 </dialog>
 </body>
 </html>

@@ -596,6 +596,31 @@ function createJournalEditor(host,onChange,{labelledBy="journal-body-title",note
 
   updateToolbar();
   return {
+    assistanceSnapshot() {
+      const target = range();
+      const maxIndex = editor.getLength() - 1;
+      target.length = Math.min(target.length,maxIndex-target.index);
+      const selection = editor.getText(target.index,target.length);
+      const original = JSON.stringify(editor.getContents().ops);
+      const embedded = editor.getContents(target.index,target.length).ops.some(op=>typeof op.insert!=="string");
+      return {
+        selection,
+        apply(text,replace) {
+          if (!enabled || original!==JSON.stringify(editor.getContents().ops))
+            throw new Error("正文已有改动。请重新打开写作助手，或复制回复后手动粘贴。");
+          if (replace && embedded) throw new Error("选区含图片或分隔线，请缩小选区再替换。");
+          const length = replace ? target.length : 0;
+          const index = replace ? target.index : target.index + target.length;
+          if (editor.getLength()-1-length+text.length>20000) throw new Error("插入后正文会超过 20,000 字。");
+          if (text.includes("\n") && editor.getFormat(index,Math.max(1,length)).table)
+            throw new Error("表格中的多行内容请复制后手动粘贴。");
+          history.cutoff();
+          editor.updateContents(new Delta().retain(index).delete(length).insert(text),Quill.sources.USER);
+          history.cutoff();
+          editor.setSelection(index+text.length,0,Quill.sources.SILENT);
+        }
+      };
+    },
     get validLength() {return validLength;},
     get pendingImages() {return imageTools?.pending || false;},
     focus() { editor.focus(); },
