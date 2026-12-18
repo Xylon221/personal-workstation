@@ -11,30 +11,30 @@
 <link rel="manifest" href="/static/manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="工作站">
-<script src="/static/preferences.js?v=7.2"></script>
-<link rel="stylesheet" href="/static/style.css?v=7.2">
-<link rel="stylesheet" href="/static/landscape.css?v=7.2">
-<link rel="stylesheet" href="/static/journal.css?v=7.2">
-<link rel="stylesheet" href="/static/workspace.css?v=7.2">
-<link rel="stylesheet" href="/static/apps.css?v=7.2">
-<link rel="stylesheet" href="/static/notes.css?v=7.2">
-<link rel="stylesheet" href="/static/bookmarks.css?v=7.2">
-<link rel="stylesheet" href="/static/desktop.css?v=7.2">
-<script src="/static/app.js?v=7.2" defer></script>
-<script src="/static/desk.js?v=7.2" defer></script>
-<script src="/static/journal-weather.js?v=7.2" defer></script>
-<script src="/static/journal.js?v=7.2" defer></script>
-<script src="/static/wallpapers.js?v=7.2" defer></script>
-<script src="/static/workspace.js?v=7.2" defer></script>
-<script src="/static/notes.js?v=7.2" defer></script>
-<script src="/static/site-marks.js?v=7.2" defer></script>
-<script src="/static/bookmarks.js?v=7.2" defer></script>
-<link rel="stylesheet" href="/static/projects.css?v=7.2">
-<script src="/static/projects.js?v=7.2" defer></script>
-<script src="/static/inscriptions.js?v=7.2" defer></script>
-<link rel="stylesheet" href="/static/editor-ai.css?v=7.2">
-<script src="/static/editor-ai.js?v=7.2" defer></script>
-<script src="/static/portal.js?v=7.2" defer></script>
+<script src="/static/preferences.js?v=7.3"></script>
+<link rel="stylesheet" href="/static/style.css?v=7.3">
+<link rel="stylesheet" href="/static/landscape.css?v=7.3">
+<link rel="stylesheet" href="/static/journal.css?v=7.3">
+<link rel="stylesheet" href="/static/workspace.css?v=7.3">
+<link rel="stylesheet" href="/static/apps.css?v=7.3">
+<link rel="stylesheet" href="/static/notes.css?v=7.3">
+<link rel="stylesheet" href="/static/bookmarks.css?v=7.3">
+<link rel="stylesheet" href="/static/desktop.css?v=7.3">
+<script src="/static/app.js?v=7.3" defer></script>
+<script src="/static/desk.js?v=7.3" defer></script>
+<script src="/static/journal-weather.js?v=7.3" defer></script>
+<script src="/static/journal.js?v=7.3" defer></script>
+<script src="/static/wallpapers.js?v=7.3" defer></script>
+<script src="/static/workspace.js?v=7.3" defer></script>
+<script src="/static/notes.js?v=7.3" defer></script>
+<script src="/static/site-marks.js?v=7.3" defer></script>
+<script src="/static/bookmarks.js?v=7.3" defer></script>
+<link rel="stylesheet" href="/static/projects.css?v=7.3">
+<script src="/static/projects.js?v=7.3" defer></script>
+<script src="/static/inscriptions.js?v=7.3" defer></script>
+<link rel="stylesheet" href="/static/editor-ai.css?v=7.3">
+<script src="/static/editor-ai.js?v=7.3" defer></script>
+<script src="/static/portal.js?v=7.3" defer></script>
 </head>
 <body>
 <main id="portal-view" class="portal scenic-surface" aria-labelledby="portal-title" hidden>
@@ -244,20 +244,45 @@
 
     <section id="journal-view" aria-label="每日记录" hidden></section>
     <section id="projects-view" aria-labelledby="projects-title" hidden>
-      <header class="page-hero project-toolbar">
-        <h1 id="projects-title" class="sr-only" tabindex="-1">项目</h1>
-        <div class="project-modes" role="group" aria-label="查看类别">
-          <button class="text-button" data-project-mode="project" aria-pressed="true">项目</button>
-          <button class="text-button" data-project-mode="routine" aria-pressed="false">长期计划</button>
+      <div id="project-lobby" class="project-lobby">
+        <header class="page-hero project-toolbar glass-controls">
+          <h1 id="projects-title" class="sr-only" tabindex="-1">项目</h1>
+          <div class="project-modes" role="group" aria-label="查看类别">
+            <button class="text-button" data-project-mode="project" aria-pressed="true">项目</button>
+            <button class="text-button" data-project-mode="routine" aria-pressed="false">长期计划</button>
+          </div>
+          <div class="project-toolbar-right">
+            <label class="search-box project-search-box"><span data-icon="search"></span><input type="search" id="project-search" placeholder="搜索项目…" aria-label="搜索项目" maxlength="100"></label>
+            <div class="project-view-switch" role="group" aria-label="项目视图">
+              <button type="button" class="text-button" data-project-view="kanban" aria-pressed="true" title="看板视图"><span data-icon="columns"></span><span>看板</span></button>
+              <button type="button" class="text-button" data-project-view="cards" aria-pressed="false" title="卡片视图"><span data-icon="grid"></span><span>卡片</span></button>
+              <button type="button" class="text-button" data-project-view="table" aria-pressed="false" title="表格视图"><span data-icon="table"></span><span>表格</span></button>
+            </div>
+            <button class="button primary" id="add-project" title="新建项目" aria-label="新建项目"><span data-icon="plus"></span><span>新建项目</span></button>
+          </div>
+        </header>
+        <div class="project-subbar" id="project-subbar">
+          <div class="project-filters" id="project-status-filters" role="group" aria-label="项目状态">
+            <button class="text-button" data-project-filter="all" aria-pressed="true">全部</button>
+            <button class="text-button" data-project-filter="active" aria-pressed="false">进行中</button>
+            <button class="text-button" data-project-filter="planned" aria-pressed="false">计划中</button>
+            <button class="text-button" data-project-filter="paused" aria-pressed="false">已暂停</button>
+            <button class="text-button" data-project-filter="done" aria-pressed="false">已完成</button>
+          </div>
+          <div class="project-subbar-tools">
+            <button type="button" class="text-button project-prio-toggle" id="project-prio-high" aria-pressed="false"><span data-icon="flag"></span>仅高优先</button>
+            <select id="project-sort" aria-label="项目排序">
+              <option value="updated">最近更新</option>
+              <option value="due">截止日期</option>
+              <option value="priority">优先级</option>
+              <option value="progress">完成进度</option>
+            </select>
+          </div>
         </div>
-        <div class="project-filters" role="group" aria-label="项目状态">
-          <button class="text-button" data-project-filter="active" aria-pressed="true">进行中</button>
-          <button class="text-button" data-project-filter="planned" aria-pressed="false">计划中</button>
-          <button class="text-button" data-project-filter="done" aria-pressed="false">已完成</button>
-        </div>
-        <button class="icon-button" id="add-project" title="新建项目" aria-label="新建项目"><span data-icon="plus"></span></button>
-      </header>
-      <div class="panel work-library" id="project-list"></div>
+        <div class="project-stage" id="project-list" data-view="kanban"></div>
+      </div>
+      <div id="project-workspace" class="project-workspace" hidden></div>
+      <input type="file" id="project-file-upload" multiple hidden>
     </section>
     <section id="notes-view" aria-labelledby="notes-page-title" hidden>
       <h1 id="notes-page-title" class="sr-only" tabindex="-1">笔记</h1>
@@ -503,14 +528,10 @@
   </div></div></div></div>
 </dialog>
 <input type="file" id="work-import-input" accept=".json,application/json" hidden>
-<dialog class="form-dialog inspector" id="project-hub" aria-labelledby="hub-title">
-  <div class="dialog-heading"><h2 id="hub-title"></h2><button class="button secondary" id="hub-edit">编辑</button><button class="icon-button" id="hub-close" aria-label="关闭项目"><span data-icon="x"></span></button></div>
-  <div class="dialog-body">
-    <div id="hub-meta"></div><p id="hub-description"></p>
-    <div id="hub-resources"></div>
-    <section id="hub-picker" hidden><div class="dialog-heading"><h3 id="picker-title"></h3><button class="text-button" id="picker-done">完成</button></div>
-    <input type="search" id="hub-query" placeholder="搜索资料" aria-label="搜索资料"><div id="hub-options"></div></section>
-  </div>
+<dialog class="form-dialog" id="project-picker-dialog" aria-labelledby="picker-title">
+  <div class="dialog-heading"><h2 id="picker-title">关联资料</h2><button class="icon-button" id="picker-done" aria-label="关闭"><span data-icon="x"></span></button></div>
+  <label class="search-box"><span data-icon="search"></span><input type="search" id="hub-query" placeholder="搜索可关联的资料…" aria-label="搜索资料"></label>
+  <div id="hub-options"></div>
 </dialog>
 <dialog id="project-bookmarks-dialog" class="form-dialog" aria-labelledby="project-bookmarks-title">
   <div class="dialog-heading"><h2 id="project-bookmarks-title">项目网站</h2><button type="button" id="close-project-bookmarks" class="icon-button" aria-label="关闭项目网站"><span data-icon="x"></span></button></div>

@@ -89,7 +89,9 @@ async function routeEntry(focus = false) {
     const revealing = entryPages.workspace.hidden;
     if (!workspaceStarted) restoreCalendarDay();
     showEntryScreen("workspace");
-    if (revealing || page !== activePage || (page === "journal" && journalViewDate() !== journalDayFromHash())) {
+    if (revealing || page !== activePage ||
+        (page === "journal" && journalViewDate() !== journalDayFromHash()) ||
+        (page === "projects" && typeof projectIdFromHash === "function" && activeProjectId !== projectIdFromHash())) {
       showPage(page, false, focus);
     }
     if (!workspaceStarted) {

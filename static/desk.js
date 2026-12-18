@@ -90,9 +90,13 @@ function showPage(page, updateHash=true, focus=false, day=null) {
     else button.removeAttribute("aria-current");
   });
   const journalDay = page === "journal" ? day || (updateHash ? todayKey() : journalDayFromHash()) : null;
-  const hash = "#" + page + (journalDay ? "/" + journalDay : "");
+  const projectSlug = page === "projects" && !updateHash && typeof projectIdFromHash === "function" ? projectIdFromHash() : null;
+  const hash = "#" + page + (journalDay ? "/" + journalDay : projectSlug ? "/" + projectSlug : "");
   if (updateHash && location.hash !== hash) history.pushState(null, "", hash);
   workspacePreferences.set("page", hash);
+  if (page === "projects" && updateHash && typeof closeProjectWorkspace === "function" && activeProjectId) {
+    closeProjectWorkspace(false);
+  }
   if (journalDay) openJournal(journalDay);
   document.dispatchEvent(new CustomEvent("workspace:page", {detail:{page}}));
   if (focus) {
@@ -485,6 +489,8 @@ function agendaRow(item, showDate=false, region="date") {
   if (details) titleButton.append(el("small", null, details));
   titleButton.addEventListener("click", () => editAgenda(item));
   row.append(titleButton);
+  const pTag = typeof projectTagForAgenda === "function" ? projectTagForAgenda(item) : null;
+  if (pTag) row.append(pTag);
   if (item.important) {
     const mark = el("span","agenda-important");
     mark.innerHTML = icon("flag");
@@ -785,6 +791,15 @@ function editAgenda(item=null, kind="task", day=todayKey(), title="") {
   if (item?.file_id && !options.some(option => option.value === item.file_id)) {
     options.push({value:item.file_id,label:"原关联文件暂不可用"});
   }
+  const projectOptions = [{value:"",label:"无所属项目"}];
+  for (const proj of workEntries.filter(e => e.kind === "project" && e.status !== "done")) {
+    projectOptions.push({value:proj.id,label:proj.title});
+  }
+  const currentProjectId = item ? (projectRefs.find(r => r.kind === item.kind && r.target === item.id)?.project || "") : "";
+  if (currentProjectId && !projectOptions.some(o => o.value === currentProjectId)) {
+    const p = workEntries.find(e => e.id === currentProjectId);
+    if (p) projectOptions.push({value:p.id,label:p.title});
+  }
   const name = (item?.kind || kind) === "event" ? "日程" : "待办";
   openForm((item ? "编辑" : "新建") + name, "",
     [{name:"title",label:"标题",value:item?.title || title,maxLength:160},
@@ -793,12 +808,15 @@ function editAgenda(item=null, kind="task", day=todayKey(), title="") {
      {name:"at_time",label:"时间（可留空）",type:"time",required:false,value:item?.at_time},
      {name:"kind",label:"类型",options:[{value:"task",label:"待办"},{value:"event",label:"日程"}],value:item?.kind || kind},
      {name:"important",label:"提醒",options:[{value:"0",label:"普通"},{value:"1",label:"重要"}],value:item?.important ? "1" : "0"},
+     {name:"project_id",label:"所属项目",options:projectOptions,value:currentProjectId},
      {name:"file_id",label:"关联文件",options,value:item?.file_id},
      {name:"detail",label:"备注",type:"textarea",value:item?.detail}],
     async value => {
       await api("/agenda" + (item ? "/" + item.id : ""), {method:item?"PATCH":"POST",body:{...value,important:value.important==="1"}});
       await refreshPlanner(false, { includeJournal: false });
-      if (item && projectRefs.some(ref=>(ref.kind==="task" || ref.kind==="event") && ref.target===item.id)) await reloadWorkEntries(true);
+      if (value.project_id || currentProjectId || (item && projectRefs.some(ref=>(ref.kind==="task" || ref.kind==="event") && ref.target===item.id))) {
+        await reloadWorkEntries(true);
+      }
       toast(item ? "已保存更改" : "已添加");
     }, "保存");
   $("#form-dialog").classList.add("agenda-form");
@@ -820,9 +838,9 @@ function editAgenda(item=null, kind="task", day=todayKey(), title="") {
   updateSchedule();
   const more = el("details","agenda-options");
   more.append(el("summary",null,"更多选项"));
-  more.open = Boolean(item?.important || item?.detail || item?.file_id);
+  more.open = Boolean(item?.important || item?.detail || item?.file_id || currentProjectId);
   $("#dialog-fields").append(more);
-  for (const key of ["kind","important","file_id","detail"]) {
+  for (const key of ["kind","important","project_id","file_id","detail"]) {
     more.append($("[for=dialog-field-"+key+"]"),$("#dialog-field-"+key));
   }
   const attachment = $("#dialog-field-file_id");

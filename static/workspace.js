@@ -2,7 +2,7 @@
 
 const workLabels = {task:"待办", event:"日程", project:"项目", note:"笔记", journal:"每日记录", file:"文件", bookmark:"网站收藏", "quick-note":"速记"};
 const workIcons = {task:"checklist", event:"calendar", project:"layers", note:"file-text", journal:"edit", file:"folder", bookmark:"bookmark", "quick-note":"edit"};
-const projectStates = {active:"进行中", planned:"计划中", done:"已完成"};
+const projectStates = {active:"进行中", planned:"计划中", paused:"已暂停", done:"已完成"};
 const moduleLabels = {
   today:"今日计划", weather:"天气", quicknote:"速记", journal:"每日记录",
   summary:"今日小结", recent:"最近与收藏", attention:"待处理", projects:"进行中的项目"
@@ -72,7 +72,6 @@ function setPaletteActive(index) {
   options.forEach((btn, i) => btn.classList.toggle("is-active", i === paletteIndex));
   options[paletteIndex]?.scrollIntoView({ block: "nearest" });
 }
-let projectFilter = "active";
 let projectMode = "project";
 let layoutEditing = false;
 let draggedModule = null;
@@ -291,19 +290,14 @@ function renderWorkRecent() {
   },"打开或收藏的内容会出现在这里");
 }
 
-function renderProjectList() {
-  const projects = workEntries.filter(entry=>entry.kind==="project" && entry.status===projectFilter && entry.project_type===projectMode);
-  $("#project-list").replaceChildren(...(projects.length ? projects.map(entry=>workEntryRow(entry)) :
-    [emptyLine("暂无"+projectStates[projectFilter]+"的项目")]));
-}
-
 function renderWorkEntries() {
-  renderProjectList();
+  if (typeof renderProjectList === "function") renderProjectList();
   renderNotes();
   const projects = workEntries.filter(entry=>entry.kind==="project" && entry.status==="active" && entry.project_type!=="routine");
   moduleNodes.get("projects").classList.toggle("module-empty",!projects.length);
-  setDeskPreview("active-projects",projects,workEntryRow,"暂无进行中的项目");
+  setDeskPreview("active-projects",projects,typeof deskProjectRow==="function" ? deskProjectRow : workEntryRow,"暂无进行中的项目");
   renderWorkRecent();
+  if (typeof renderAgenda === "function" && items.length) renderAgenda();
 }
 
 function workEntryRow(entry) {
@@ -340,15 +334,18 @@ async function reloadWorkEntries(quiet=false) {
     if (request!==entriesRequest || csrf!==session) return;
     const changed = !entriesLoaded || JSON.stringify(workEntries)!==JSON.stringify(result.entries)
       || JSON.stringify(projectRefs)!==JSON.stringify(result.project_links)
-      || JSON.stringify(projectStages)!==JSON.stringify(result.project_stages);
+      || JSON.stringify(projectStages)!==JSON.stringify(result.project_stages)
+      || JSON.stringify(projectUpdates)!==JSON.stringify(result.project_updates);
     projectRefs = result.project_links || [];
     projectStages = result.project_stages || [];
+    projectUpdates = result.project_updates || [];
     updateNoteLibrary(result);
     workEntries = result.entries;
     $$(".project-badges").forEach(updateProjectBadges);
     entriesLoaded = true;
     if (changed) renderWorkEntries();
     else renderNotes();
+    if (activePage === "projects" && typeof syncProjectRoute === "function") syncProjectRoute();
   } catch(error) {
     if (request!==entriesRequest || csrf!==session) return;
     if (!entriesLoaded) {
@@ -361,50 +358,11 @@ async function reloadWorkEntries(quiet=false) {
 }
 
 function editWorkEntry(kind, entry=null, draft="", editing=false) {
-  if (kind==="project" && entry && !editing) return openProjectHub(entry);
+  if (kind==="project") {
+    if (entry && !editing) return openProjectHub(entry);
+    return openCreateProjectForm(projectLobbyFilter === "all" ? "active" : projectLobbyFilter, entry);
+  }
   if (kind==="note") return entry ? selectWorkNote(entry,true) : newWorkspaceNote(draft);
-  if (entry) rememberWorkVisit(kind,entry.id);
-  const type = entry?.project_type || (activePage==="projects" ? projectMode : "project");
-  const fields = [
-    {name:"title",label:"标题",value:entry?.title,maxLength:160},
-    {name:"status",label:"状态",value:entry?.status || projectFilter,
-      options:Object.entries(projectStates).map(([value,label])=>({value,label}))},
-    ...(type==="project" ? [{name:"due_day",label:"截止日",type:"date",required:false,value:entry?.due_day}] : []),
-    ...(!entry && type==="project" ? [{name:"template",label:"模板",options:[
-      {value:"",label:"空白项目"},{value:"thesis",label:"毕业论文"},{value:"research",label:"科研实验"},
-      {value:"trip",label:"出行旅行"},{value:"learning",label:"技术学习"}]}] : []),
-    {name:"content",label:"项目说明",type:"textarea",value:entry?.content,maxLength:20000}
-  ];
-  openForm((entry ? "编辑" : "新建") + (type==="routine"?"长期计划":"项目"),"",fields,async value=>{
-    const result = await api("/workspace/entries"+(entry ? "/"+entry.id : ""),{
-      method:entry ? "PATCH" : "POST",body:{kind,project_type:type,...value,...(entry ? {expected:entry.updated} : {})}
-    });
-    rememberWorkVisit(kind,entry?.id || result.id);
-    if (!entry || value.status!==entry.status) setProjectFilter(value.status);
-    await reloadWorkEntries();
-    toast("已保存");
-    if (!entry && activePage==="projects") {
-      const created=workEntries.find(item=>item.id===result.id);
-      if(created) $("#form-dialog").addEventListener("close",()=>void openProjectHub(created),{once:true});
-    }
-  },"保存");
-  $("#form-dialog").classList.add("project-form");
-  if (!entry) return;
-  $("#dialog-fields").append(projectBookmarkSummary(entry));
-  $("#dialog-fields").append(iconButton("trash","删除"+workLabels[kind],async event=>{
-    const button = event.currentTarget;
-    button.disabled = true;
-    try {
-      await api("/workspace/entries/"+entry.id,{method:"DELETE"});
-      closeForm();
-      await reloadWorkEntries();
-      toast("已删除"+workLabels[kind],async()=>{
-        await api("/workspace/entries/"+entry.id+"/restore",{method:"POST"});
-        await reloadWorkEntries();
-      });
-    } catch(error) { $("#dialog-error").textContent = error.message; }
-    finally { button.disabled = false; }
-  },"icon-button destructive"));
 }
 
 async function openWorkTarget(result) {
@@ -617,26 +575,8 @@ document.addEventListener("keydown",event=>{
 });
 $("#close-work-quick").addEventListener("click",()=>workQuick.close());
 workQuick.addEventListener("keydown",event=>navigateChoices(event,"#work-create-options button"));
-$("#add-project").addEventListener("click",()=>editWorkEntry("project"));
+$("#add-project").addEventListener("click",()=>openCreateProjectForm(projectLobbyFilter === "all" ? "active" : projectLobbyFilter));
 $("#add-note").addEventListener("click",()=>editWorkEntry("note"));
-function setProjectFilter(filter) {
-  projectFilter=filter;
-  for (const button of $$("[data-project-filter]")) {
-    button.setAttribute("aria-pressed",String(button.dataset.projectFilter===filter));
-  }
-  renderProjectList();
-}
-$$("[data-project-filter]").forEach(button=>button.onclick=()=>setProjectFilter(button.dataset.projectFilter));
-for (const button of $$("[data-project-mode]")) {
-  button.onclick=()=>{
-    projectMode=button.dataset.projectMode;
-    for (const mode of $$("[data-project-mode]")) mode.setAttribute("aria-pressed",String(mode===button));
-    const add=$("#add-project");
-    add.title=projectMode==="routine"?"新建长期计划":"新建项目";
-    add.setAttribute("aria-label",add.title);
-    setProjectFilter("active");
-  };
-}
 
 $("#copy-quick-note").addEventListener("click",()=>{
   const value = $("#note-text").value;
