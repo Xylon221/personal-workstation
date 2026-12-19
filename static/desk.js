@@ -652,6 +652,7 @@ function renderCalendar() {
   $("#calendar-month").textContent = monthFormat.format(dayAsDate(monthStart));
   const byDate = new Map();
   items.forEach(item => {
+    if (item.routine_id || item.routine_day) return;
     if (!byDate.has(item.day)) byDate.set(item.day,[]);
     byDate.get(item.day).push(item);
   });
